@@ -88,7 +88,7 @@ def _rotate_log(cwd, state):
     shutil.move(log, os.path.join(logs, name + '.log'))
 
 
-def start(cwd, dry_run=False, detach=False, out=sys.stdout):
+def start(cwd, dry_run=False, detach=False, out=sys.stdout, attach=None):
     check_no_active_job(cwd)
     plan = prepare(cwd)
     c = plan.conf
@@ -165,7 +165,9 @@ def start(cwd, dry_run=False, detach=False, out=sys.stdout):
     if detach:
         return 0
     _say(out, '')
-    return follow.follow(cwd, out=out, from_start=True)
+    attach = attach or (lambda run_dir, out, from_start:
+                        follow.follow(run_dir, out=out, from_start=from_start))
+    return attach(cwd, out, True)
 
 
 def _handshake(cwd, job_id):

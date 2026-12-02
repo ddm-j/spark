@@ -46,11 +46,20 @@ def cmd_run(args):
                              '(compat mode runs in the foreground, like rj)')
         return legacy_run.run_compat(dry_run=args.dry_run, busy_wait=args.busy_wait)
     return launch.start(legacy_run.physical_cwd(), dry_run=args.dry_run,
-                        detach=args.detach)
+                        detach=args.detach, attach=_attach_fn(args.plain))
+
+
+def _attach_fn(plain):
+    """The job view on a terminal, plain `tail -f`-style output otherwise."""
+    from .tui import app
+    if not plain and app.available():
+        return lambda run_dir, out, from_start: app.run(run_dir, out=out)
+    return lambda run_dir, out, from_start: follow.follow(run_dir, out=out,
+                                                          from_start=from_start)
 
 
 def cmd_attach(args):
-    return follow.follow(_run_dir(args.dir))
+    return _attach_fn(args.plain)(_run_dir(args.dir), sys.stdout, False)
 
 
 def cmd_stop(args):
@@ -145,7 +154,9 @@ def build_parser():
     p.add_argument('-y', '--yes', action='store_true',
                    help='use runjob.cfg as is, without the config form')
     p.add_argument('-d', '--detach', action='store_true',
-                   help='return right after starting (default: follow the output)')
+                   help='return right after starting (default: open the job view)')
+    p.add_argument('--plain', action='store_true',
+                   help='follow the output as plain text instead of the job view')
     p.add_argument('-n', '--dry-run', action='store_true',
                    help='show the command, node status and cleanup list; change nothing')
     p.add_argument('--compat', action='store_true',
@@ -154,8 +165,10 @@ def build_parser():
                    metavar='SECONDS', help='--compat: seconds between busy-node checks')
     p.set_defaults(func=cmd_run)
 
-    p = sub.add_parser('attach', help="follow a job's output (Ctrl-C detaches)")
+    p = sub.add_parser('attach', help='open the job view (q quits; the job keeps running)')
     p.add_argument('dir', nargs='?', help='run directory (default: current)')
+    p.add_argument('--plain', action='store_true',
+                   help='follow the output as plain text (Ctrl-C detaches)')
     p.set_defaults(func=cmd_attach)
 
     p = sub.add_parser('stop', help='graceful stop (sw1. to d3kil)')

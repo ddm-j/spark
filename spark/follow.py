@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Plain-text attach (until the curses TUI arrives in Phase 3): stream
+"""Plain-text attach (`spark attach --plain`, or no terminal): stream
 spark.log like `tail -f` and report job state changes.
 
 Read-only: quitting (Ctrl-C) only detaches; the job keeps running.

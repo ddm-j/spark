@@ -23,7 +23,7 @@ import sys
 import time
 import traceback
 
-from . import cleanup, cluster, jobstate, license, proc, sitecfg
+from . import cleanup, cluster, jobstate, license, parse_dyna, proc, sitecfg
 from .jobstate import (CANCELLED, ERROR, FAILED, FINISHED, KILLED, KILLING, NORMAL,
                        RUNNING, STOPPED, STOPPING, UNKNOWN, WAITING)
 
@@ -31,11 +31,11 @@ TICK = 0.25
 D3KIL = 'd3kil'
 STOP_CONTENT = 'sw1.'
 STATUS_CONTENT = 'file'
-_NORMAL_RE = re.compile(r'N\s*o\s*r\s*m\s*a\s*l\s+t\s*e\s*r\s*m\s*i\s*n\s*a\s*t\s*i\s*o\s*n')
-_ERROR_RE = re.compile(r'E\s*r\s*r\s*o\s*r\s+t\s*e\s*r\s*m\s*i\s*n\s*a\s*t\s*i\s*o\s*n')
+_NORMAL_RE = parse_dyna.NORMAL_RE
+_ERROR_RE = parse_dyna.ERROR_RE
 # printed by LS-DYNA when it ends on a d3kil stop, whoever wrote it (spark,
 # or a user's `echo sw1. > d3kil`); swd. also writes a restart and stops
-_SENSE_STOP_RE = re.compile(r'termination due to sense switch:\s*sw[1d]\.')
+_SENSE_STOP_RE = parse_dyna.SENSE_STOP_RE
 # Force kill = what users do at the terminal: Ctrl-C twice. Intel MPI's
 # mpiexec passes the first SIGINT on to LS-DYNA, which then waits at an
 # "enter sense switch:" prompt; the second SIGINT makes mpiexec abort the job

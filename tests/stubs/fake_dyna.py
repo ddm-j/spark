@@ -23,6 +23,10 @@ Behaviour:
   * SPARK_STUB_DYNA_D3KIL_EVERY=N: look at d3kil only every N cycles
     (real LS-DYNA: every 100 cycles); SPARK_STUB_DYNA_IGNORE_D3KIL=1: never;
     SPARK_STUB_DYNA_IGNORE_SIGINT=1: ignore SIGINT (forces kill escalation)
+  * SPARK_STUB_DYNA_REPLAY=FILE: instead of synthetic output, play back a
+    real captured stdout log, one cycle line per step (the log's own ending
+    -- sense switch, termination, Ctrl-C -- is left out; d3kil and SIGINT
+    are still honoured as above)
   * otherwise ends with a normal-termination line and exits with
     SPARK_STUB_DYNA_EXIT (default 0)
 
@@ -77,6 +81,26 @@ def on_int(signum, frame):
     os._exit(130)
 
 
+def replay_chunks(path):
+    """[header lines, then one list per cycle line (lines up to and
+    including it)], cut before the log's own ending."""
+    import re
+    cycle = re.compile(r'^\s*\d+\s+t\s+\S+\s+dt\s')
+    ending = re.compile(r'Sense switch|N o r m a l|E r r o r   t e r m|Ctrl-C|'
+                        r'enter sense switch|termination due to')
+    chunks, cur = [], []
+    with open(path, 'rb') as fh:
+        for raw in fh:
+            line = raw.decode('latin-1').rstrip('\r\n')
+            if ending.search(line):
+                break
+            cur.append(line)
+            if cycle.match(line):
+                chunks.append(cur)
+                cur = []
+    return chunks
+
+
 def main(argv):
     steps = int(os.environ.get('SPARK_STUB_DYNA_STEPS', '5'))
     pace = float(os.environ.get('SPARK_STUB_DYNA_PACE', '0.05'))
@@ -109,6 +133,9 @@ def main(argv):
         fh.write('    termination time for dynamic relaxation........    0.0000E+00\n')
 
     nprocs = 32 * len(hosts)
+    replay = os.environ.get('SPARK_STUB_DYNA_REPLAY')
+    if replay:
+        return main_replay(replay_chunks(replay), pace, every, ignore_d3kil, nprocs)
     out(' License option :  Check local and network licenses')
     out(' (synthetic fake LS-DYNA output; layout copied from tests/artifacts/r14_2)')
     out('     |  Version : mpp s R14                              |')
@@ -156,6 +183,27 @@ def main(argv):
             time.sleep(0.05)
 
     finish(t_term, cycle, nprocs)
+    return int(os.environ.get('SPARK_STUB_DYNA_EXIT', '0'))
+
+
+def main_replay(chunks, pace, every, ignore_d3kil, nprocs):
+    for k, chunk in enumerate(chunks):
+        if k and k % every == 0 and not ignore_d3kil and os.path.exists('d3kil'):
+            with open('d3kil') as fh:
+                req = fh.read().strip()
+            os.remove('d3kil')
+            log('fake_dyna d3kil %s' % req)
+            if req.startswith('sw1'):
+                out(' *** Sense switch: sw1. detected in kill file')
+                out(' *** termination due to sense switch: sw1. ***')
+                finish(0.0, 0, nprocs)
+                return 0
+        for line in chunk:
+            out(line)
+        time.sleep(pace)
+        while INTERRUPTS:
+            time.sleep(0.05)
+    finish(0.0, 0, nprocs)
     return int(os.environ.get('SPARK_STUB_DYNA_EXIT', '0'))
 
 

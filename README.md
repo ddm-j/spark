@@ -6,9 +6,8 @@ replace it. The two tools share only `runjob.cfg`, and spark never modifies
 rj's binary or files. See [docs/KICKOFF.md](docs/KICKOFF.md) for the full
 brief.
 
-**Status: Phase 2 (detached runs).** Phase 1 added the core library and
-compat mode. The TUI (Phase 3) and the config form (Phase 4) are still to
-come.
+**Status: Phase 3 (job view).** Phase 1 added the core library and compat
+mode, and Phase 2 detached runs. The config form (Phase 4) is still to come.
 
 ## Requirements
 
@@ -19,10 +18,11 @@ come.
 ## Usage
 
 ```bash
-bin/spark run -y              # detached run under a supervisor; follows the output
+bin/spark run -y              # detached run under a supervisor; opens the job view
 bin/spark run -y -d           # same, but return immediately
 bin/spark run -y -n           # dry run: command, node status, exact cleanup list
-bin/spark attach [dir]        # follow a job (Ctrl-C detaches; the job keeps running)
+bin/spark attach [dir]        # open the job view (q quits; the job keeps running)
+bin/spark attach --plain      # plain `tail -f`-style output instead (Ctrl-C detaches)
 bin/spark stop [dir]          # graceful stop: sw1. to d3kil (asks first; -y to skip)
 bin/spark kill [dir]          # force kill, then license cleanup (asks first; -y to skip)
 bin/spark ls                  # your jobs, in all directories
@@ -62,6 +62,31 @@ bin/spark versions -v         # LS-DYNA versions in the registry
 - **Files written:** `spark.log` and `.spark/`, which holds `state.json`,
   `job.json`, `appfile`, `supervisor.log`, `license.log`, and `logs/` with
   earlier `spark.log` files. Jobs are also listed in `~/.spark/jobs/`.
+
+### Job view (`spark attach`)
+
+One screen to watch and manage a job. Closing it never affects the job.
+
+| Key | Action |
+|---|---|
+| `q` or Ctrl-C | Close the view. The job keeps running; `spark attach` reopens it. |
+| `s` | Graceful stop: `sw1.` to `d3kil`, after a confirmation popup (`y` confirms, any other key goes back). While the job is still waiting for nodes, `s` cancels it instead. |
+| `K` | Force kill after a confirmation popup: Ctrl-C twice to mpirun, then license release. Lower-case `k` does nothing. |
+| `1` / `2` / Tab | Progress tab / Output tab |
+| Up, Down, PgUp, PgDn, Home, End | Scroll the Output tab; End goes back to following |
+
+- **Progress tab:**
+  - state (waiting, running, stopping, killing, finished with its outcome);
+  - nodes, version and precision;
+  - progress bar (problem time against termination time), cycle, dt and a dt trend;
+  - speed, with an ETA measured from the cycle lines. LS-DYNA's own estimate is shown alongside; the measured ETA is usually much better.
+  - elapsed time, d3plot and restart dump counts;
+  - warning and error counts by message number. A `+` means LS-DYNA stopped printing that one after 50.
+  - recent events (sense switches, terminations, Ctrl-C), and the license messages once the job ends.
+- **Output tab:** `spark.log`, following like `tail -f`, with scrollback.
+- **Where the numbers come from:** everything is read from `spark.log`. The termination time comes from LS-DYNA's own `termination time = ...` line, with `d3hsp` as a fallback. `status.out` is used for LS-DYNA's estimate when it is newer.
+- **Plain ASCII on purpose:** the view works on any terminal, including PuTTY. It needs at least 50x12 characters.
+- **Without a terminal** (e.g. in a script), `spark attach` and `spark run -y` fall back to the plain output.
 
 ### Compat mode (`spark run --compat -y`)
 
@@ -111,11 +136,14 @@ spark/                 cfg.py (legacy + strict parsers), fortran.py (gfortran re
                        registry.py, command.py, cleanup.py, cluster.py, license.py,
                        preflight.py, legacy_run.py (compat), launch.py + supervisor.py +
                        jobstate.py (detached runs), control.py (ls/stop/kill),
-                       follow.py (attach), cli.py, proc.py, sitecfg.py
+                       parse_dyna.py (LS-DYNA output), follow.py (plain attach),
+                       cli.py, proc.py, sitecfg.py
+spark/tui/             job view: model.py (what), render.py (layout), app.py (curses)
 site/                  default SPARK_DYNA_HOME (versions.ini, defaults.cfg, spark.ini)
 legacy/                runjob.f v2.08 + example runjob.cfg (reference only, untouched)
-tests/                 unit, golden and behaviour tests; stubs/ = fake cluster
+tests/                 unit, golden, behaviour and TUI tests; stubs/ = fake cluster
 tests/golden/          outputs recorded from the real v2.08 binary
+tests/artifacts/       real LS-DYNA output captured on the cluster (redacted)
 tests/tools/           make_golden.py, fuzz_compat.py (need gfortran + Python 3)
 ```
 
@@ -124,6 +152,7 @@ tests/tools/           make_golden.py, fuzz_compat.py (need gfortran + Python 3)
 ```bash
 tests/run_tests.sh               # Python 2.7.5 (CentOS 7 container) + Python 3
 tests/run_tests.sh local         # with the local `python` (e.g. on the head node)
+tests/run_tests.sh tui           # job view in tmux, under Python 2.7.5 and 3
 python3 tests/tools/make_golden.py        # re-record golden files from legacy/runjob.f
 python3 tests/tools/fuzz_compat.py 5000   # differential fuzz vs the real binary
 ```

@@ -239,3 +239,58 @@ As well as the §9 artifacts, please send:
 - [ ] Should status polling be turned on (`status_poll` in `spark.ini`)?
   It writes `file` to `d3kil` every N seconds, so that LS-DYNA writes
   `status.out`. It is off until we confirm this is harmless on our version.
+
+# Phase 3 cluster checklist (job view)
+
+Use the same checkout and `$SPARK` as before, from the terminal you normally
+use (PuTTY, a Linux terminal, `screen`/`tmux`, ...). Tell me which one it was.
+
+## 21. Test suite
+
+```bash
+tests/run_tests.sh local       # expect "OK" (TUI tests skip if tmux is missing)
+```
+
+## 22. Job view on a real run
+
+```bash
+$SPARK run -y                  # opens the job view straight away
+```
+
+- [ ] The screen draws cleanly, with no garbage characters or broken lines.
+  The colours (if any) are readable.
+- [ ] Version, revision and precision match the run.
+- [ ] Once initialization is done, the progress bar shows `t ... of 6.500E-02`
+  (your deck's termination time).
+- [ ] Cycle, dt and the dt trend update as d3plots and flushes are written.
+- [ ] After 10–20 minutes, check the ETA against what you would expect. How
+  far off is LS-DYNA's own estimate shown next to it?
+- [ ] The warning counts look right (a `+` after a count means LS-DYNA
+  stopped printing that warning after 50).
+- [ ] `2` shows `spark.log`. PgUp, PgDn and arrows scroll; End and Home work
+  (they are the keys most likely to differ between terminals).
+- [ ] Resizing the window redraws correctly.
+
+## 23. Quit and come back
+
+- [ ] `q` closes the view with "left job ... running", and the job carries on.
+- [ ] `spark attach` reopens it with the full progress, not just new lines.
+- [ ] Ctrl-C closes the view too and does **not** stop the job.
+- [ ] Two views of the same job at once (e.g. two terminals) both work.
+
+## 24. Stop and kill from the view
+
+- [ ] `s` shows the stop popup, and `n` (or any key but `y`) goes back with
+  "nothing done".
+- [ ] `s` then `y`: the state shows `stopping`, then `finished: stopped`, and
+  the events list shows the sense-switch lines.
+- [ ] On another run, `K` then `y`: the state shows `killing`, then
+  `finished: killed` within a few seconds, with the license messages.
+- [ ] While a job waits for busy nodes, `s` offers to cancel it, and `y`
+  cancels it without deleting or launching anything.
+
+## 25. Feedback for Phase 4 (config form)
+
+- [ ] Anything missing or noisy on the Progress tab?
+- [ ] Is 50x12 enough as the minimum size, and does the layout use a wide
+  terminal well?
