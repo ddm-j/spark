@@ -14,6 +14,9 @@ Behaviour:
       sw1.  -> write d3dump01, print normal termination, delete d3kil, exit 0
       file  -> write status.out, delete d3kil, keep running
   * SIGINT -> exit 130 (like mpirun losing its ranks); SIGTERM -> exit 143
+  * SPARK_STUB_DYNA_D3KIL_EVERY=N: look at d3kil only every N cycles
+    (real LS-DYNA: every 100 cycles); SPARK_STUB_DYNA_IGNORE_D3KIL=1: never;
+    SPARK_STUB_DYNA_IGNORE_SIGINT=1: ignore SIGINT (forces kill escalation)
   * otherwise ends with a normal-termination line and exits with
     SPARK_STUB_DYNA_EXIT (default 0)
 
@@ -58,7 +61,11 @@ def main(argv):
     pid = os.getpid()
     hosts = hosts_from_argv(argv)
 
+    every = max(1, int(os.environ.get('SPARK_STUB_DYNA_D3KIL_EVERY', '1')))
+    ignore_d3kil = os.environ.get('SPARK_STUB_DYNA_IGNORE_D3KIL') == '1'
     signal.signal(signal.SIGTERM, on_term)
+    if os.environ.get('SPARK_STUB_DYNA_IGNORE_SIGINT') == '1':
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
     log('fake_dyna start pid=%d' % pid)
 
     with open('kill_by_pid', 'w') as fh:
@@ -80,7 +87,7 @@ def main(argv):
 
     try:
         for k in range(steps):
-            if os.path.exists('d3kil'):
+            if k % every == 0 and not ignore_d3kil and os.path.exists('d3kil'):
                 with open('d3kil') as fh:
                     req = fh.read().strip()
                 os.remove('d3kil')

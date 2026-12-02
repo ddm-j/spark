@@ -49,3 +49,46 @@ def user_dir():
 
 def user_file(name):
     return os.path.join(user_dir(), name)
+
+
+#: Supervisor settings: defaults, overridable in $SPARK_DYNA_HOME/spark.ini
+#: ([supervisor] section) and then in ~/.spark/spark.ini.
+SETTING_DEFAULTS = {
+    'heartbeat': 5.0,        # seconds between supervisor heartbeats in state.json
+    'lost_after': 60.0,      # heartbeat age after which another host calls it lost
+    'kill_grace': 15.0,      # seconds between SIGINT -> SIGTERM -> SIGKILL
+    'status_poll': 0.0,      # seconds between "file" writes to d3kil (0 = off)
+    'busy_retry': float(BUSY_RETRY_SECONDS),
+    'keep_finished_days': 7.0,   # spark ls forgets finished jobs after this
+}
+
+
+def load_settings():
+    """Merged supervisor settings (floats).  Unknown keys are an error."""
+    import io
+    from ._compat import configparser, read_config_file
+    from .errors import SparkError
+
+    settings = dict(SETTING_DEFAULTS)
+    for path in (site_file('spark.ini'), user_file('spark.ini')):
+        if not os.path.isfile(path):
+            continue
+        parser = configparser.RawConfigParser()
+        try:
+            with io.open(path, encoding='utf-8') as fh:
+                read_config_file(parser, fh, path)
+        except configparser.Error as exc:
+            raise SparkError('cannot read %s: %s' % (path, exc))
+        if not parser.has_section('supervisor'):
+            continue
+        for key, value in parser.items('supervisor'):
+            if key not in SETTING_DEFAULTS:
+                raise SparkError('%s: unknown setting "%s"' % (path, key),
+                                 hint='Known: %s' % ', '.join(sorted(SETTING_DEFAULTS)))
+            try:
+                settings[key] = float(value)
+            except ValueError:
+                raise SparkError('%s: %s must be a number' % (path, key))
+            if settings[key] < 0:
+                raise SparkError('%s: %s must not be negative' % (path, key))
+    return settings

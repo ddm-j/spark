@@ -7,11 +7,27 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 
 import errno
 import os
+import signal
 import subprocess
 import threading
 
 from ._compat import to_text
 from .errors import SparkError
+
+
+def child_defaults():
+    """Reset signal dispositions in a child before exec.  Ignored signals are
+    inherited across exec: without this, mpirun started by the supervisor
+    (which ignores SIGINT/SIGHUP) would ignore SIGINT, and every child of
+    Python 2 would ignore SIGPIPE."""
+    for name in ('SIGINT', 'SIGQUIT', 'SIGPIPE', 'SIGTERM'):
+        signal.signal(getattr(signal, name), signal.SIG_DFL)
+
+
+def detached_child():
+    """child_defaults() + a new session (own process group, no terminal)."""
+    child_defaults()
+    os.setsid()
 
 
 class Finished(object):
@@ -34,6 +50,7 @@ def start(argv, cwd=None, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw):
     """Popen with stdin from /dev/null and a clear error if argv[0] is missing."""
     devnull = open(os.devnull)
     try:
+        kw.setdefault('preexec_fn', child_defaults)
         return subprocess.Popen(argv, cwd=cwd, stdin=devnull,
                                 stdout=stdout, stderr=stderr, close_fds=True, **kw)
     except OSError as exc:

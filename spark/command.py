@@ -61,12 +61,13 @@ def check_legacy_path(path):
                  'directory name made of letters, digits and . _ - /' % path)
 
 
-def legacy_argv(line):
-    """Split a legacy command line into argv (what /bin/sh would do)."""
-    if len(line) > LEGACY_MAX_LINE:
+def legacy_argv(line, max_len=LEGACY_MAX_LINE):
+    """Split a legacy command line into argv (what /bin/sh would do).
+    max_len=None skips runjob's 500-character limit (detached runs)."""
+    if max_len is not None and len(line) > max_len:
         raise PreflightError(
             'the command line is %d characters; runjob v2.08 silently truncates '
-            'it at %d' % (len(line), LEGACY_MAX_LINE),
+            'it at %d' % (len(line), max_len),
             hint='Use a shorter run directory path (compat mode refuses rather '
                  'than launching a truncated command).')
     argv = line.split(' ')

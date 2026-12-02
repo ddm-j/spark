@@ -26,9 +26,10 @@ import subprocess
 import sys
 import time
 
-from . import cfg, cleanup, cluster, command, license, registry, sitecfg
+from . import cfg, cleanup, cluster, command, license, preflight, registry, sitecfg
+from . import proc as procutil
 from ._compat import getcwd
-from .errors import ClusterError, PreflightError, SparkError
+from .errors import ClusterError, SparkError
 
 STATE_DIR = '.spark'
 
@@ -59,22 +60,8 @@ def prepare(cwd):
     line = command.build_legacy_line(conf, version, cwd)
     argv = command.legacy_argv(line)
 
-    if conf.memory <= 0:
-        raise PreflightError('memory is %d; it must be a positive number of megawords'
-                             % conf.memory)
-    needed = [(sitecfg.INPUT_DECK, 'the input deck')]
-    if conf.restart:
-        needed.append(('d3dump01', 'restart: Y needs the restart dump'))
-    if conf.infmak:
-        needed.append(('infmak', 'infmak: Y needs the interface file'))
-    for name, why in needed:
-        if not os.path.isfile(os.path.join(cwd, name)):
-            raise PreflightError('%s not found in %s (%s)' % (name, cwd, why))
-
-    warnings = []
-    if not os.path.exists(version.path):
-        warnings.append('LS-DYNA binary not visible from this host: %s '
-                        '(fine if it only exists on the compute nodes)' % version.path)
+    preflight.check_run_files(cwd, conf)
+    warnings = preflight.binary_warnings(version)
     return Plan(cwd, conf, version, line, argv, warnings)
 
 
@@ -128,12 +115,9 @@ def wait_for_nodes(nodes, wait, out, query=cluster.query_nodes, sleep=time.sleep
 def run_foreground(argv, cwd):
     """Run mpirun like Fortran's system(): the child gets the terminal's
     Ctrl-C, spark ignores it until mpirun has exited.  Returns exit code."""
-    def child_setup():
-        signal.signal(signal.SIGINT, signal.SIG_DFL)
-        signal.signal(signal.SIGQUIT, signal.SIG_DFL)
-
     try:
-        proc = subprocess.Popen(argv, cwd=cwd, preexec_fn=child_setup, close_fds=True)
+        proc = subprocess.Popen(argv, cwd=cwd, preexec_fn=procutil.child_defaults,
+                                close_fds=True)
     except OSError as exc:
         raise SparkError('cannot run %s: %s' % (argv[0], exc.strerror),
                          hint='Is Intel MPI loaded (mpirun on PATH)?')

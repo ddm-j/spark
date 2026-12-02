@@ -6,7 +6,8 @@ import argparse
 import os
 import sys
 
-from . import __version__, cfg, command, legacy_run, registry, sitecfg
+from . import (__version__, cfg, command, control, follow, launch, legacy_run, registry,
+               sitecfg, supervisor)
 from .errors import ConfigError, SparkError
 
 
@@ -30,14 +31,43 @@ def _fmt(field, value):
     return '%s' % value
 
 
+def _run_dir(arg):
+    return os.path.realpath(arg) if arg else legacy_run.physical_cwd()
+
+
 def cmd_run(args):
-    if not args.compat:
-        raise SparkError('only "spark run --compat -y" is available in this version',
-                         hint='Detached runs with the TUI arrive in the next phase.')
     if not args.yes:
         raise SparkError('the pre-launch config form is not available yet',
-                         hint='Use "spark run --compat -y" to launch with runjob.cfg as is.')
-    return legacy_run.run_compat(dry_run=args.dry_run, busy_wait=args.busy_wait)
+                         hint='Use "spark run -y" (detached) or "spark run --compat -y" '
+                              '(exactly like rj) to launch with runjob.cfg as is.')
+    if args.compat:
+        if args.detach:
+            raise SparkError('--detach cannot be combined with --compat '
+                             '(compat mode runs in the foreground, like rj)')
+        return legacy_run.run_compat(dry_run=args.dry_run, busy_wait=args.busy_wait)
+    return launch.start(legacy_run.physical_cwd(), dry_run=args.dry_run,
+                        detach=args.detach)
+
+
+def cmd_attach(args):
+    return follow.follow(_run_dir(args.dir))
+
+
+def cmd_stop(args):
+    return control.stop(_run_dir(args.dir), assume_yes=args.yes)
+
+
+def cmd_kill(args):
+    return control.kill(_run_dir(args.dir), assume_yes=args.yes)
+
+
+def cmd_ls(args):
+    return control.ls()
+
+
+def cmd_supervise(args):
+    supervisor.daemon_main(args.dir)
+    return 0
 
 
 def cmd_check(args):
@@ -112,15 +142,38 @@ def build_parser():
     sub = parser.add_subparsers(dest='command', metavar='COMMAND')
 
     p = sub.add_parser('run', help='launch dyn.k in the current directory')
-    p.add_argument('--compat', action='store_true',
-                   help='behave exactly like runjob v2.08 (foreground, no TUI)')
     p.add_argument('-y', '--yes', action='store_true',
                    help='use runjob.cfg as is, without the config form')
+    p.add_argument('-d', '--detach', action='store_true',
+                   help='return right after starting (default: follow the output)')
     p.add_argument('-n', '--dry-run', action='store_true',
                    help='show the command, node status and cleanup list; change nothing')
+    p.add_argument('--compat', action='store_true',
+                   help='behave exactly like runjob v2.08 (foreground, no supervisor)')
     p.add_argument('--busy-wait', type=int, default=sitecfg.BUSY_RETRY_SECONDS,
-                   metavar='SECONDS', help='seconds between busy-node checks (default 30)')
+                   metavar='SECONDS', help='--compat: seconds between busy-node checks')
     p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser('attach', help="follow a job's output (Ctrl-C detaches)")
+    p.add_argument('dir', nargs='?', help='run directory (default: current)')
+    p.set_defaults(func=cmd_attach)
+
+    p = sub.add_parser('stop', help='graceful stop (sw1. to d3kil)')
+    p.add_argument('dir', nargs='?', help='run directory (default: current)')
+    p.add_argument('-y', '--yes', action='store_true', help='do not ask for confirmation')
+    p.set_defaults(func=cmd_stop)
+
+    p = sub.add_parser('kill', help='force kill (mpirun process group), then license cleanup')
+    p.add_argument('dir', nargs='?', help='run directory (default: current)')
+    p.add_argument('-y', '--yes', action='store_true', help='do not ask for confirmation')
+    p.set_defaults(func=cmd_kill)
+
+    p = sub.add_parser('ls', help='list your spark jobs')
+    p.set_defaults(func=cmd_ls)
+
+    p = sub.add_parser('_supervise')
+    p.add_argument('dir')
+    p.set_defaults(func=cmd_supervise)
 
     p = sub.add_parser('check', help='show how rj and spark read runjob.cfg')
     p.add_argument('cfg', nargs='?', default='runjob.cfg')
