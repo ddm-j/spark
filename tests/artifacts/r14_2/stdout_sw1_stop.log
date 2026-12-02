@@ -1,0 +1,1398 @@
+ License option :  Check local and network licenses
+
+
+ ***************************************************************
+ *            ANSYS LEGAL NOTICES                              *
+ ***************************************************************
+ *                                                             *
+ * Copyright 1971-2025 ANSYS, Inc.  All rights reserved.       *
+ * Unauthorized use, distribution or duplication is            *
+ * prohibited.                                                 *
+ *                                                             *
+ * Ansys is a registered trademark of ANSYS, Inc. or its       *
+ * subsidiaries in the United States or other countries.       *
+ * See the ANSYS, Inc. online documentation or the ANSYS, Inc. *
+ * documentation CD or online help for the complete Legal      *
+ * Notice.                                                     *
+ *                                                             *
+ ***************************************************************
+ *                                                             *
+ * THIS ANSYS SOFTWARE PRODUCT AND PROGRAM DOCUMENTATION       *
+ * INCLUDE TRADE SECRETS AND CONFIDENTIAL AND PROPRIETARY      *
+ * PRODUCTS OF ANSYS, INC., ITS SUBSIDIARIES, OR LICENSORS.    *
+ * The software products and documentation are furnished by    *
+ * ANSYS, Inc. or its subsidiaries under a software license    *
+ * agreement that contains provisions concerning               *
+ * non-disclosure, copying, length and nature of use,          *
+ * compliance with exporting laws, warranties, disclaimers,    *
+ * limitations of liability, and remedies, and other           *
+ * provisions.  The software products and documentation may be *
+ * used, disclosed, transferred, or copied only in accordance  *
+ * with the terms and conditions of that software license      *
+ * agreement.                                                  *
+ *                                                             *
+ * ANSYS, Inc. is a UL registered                              *
+ * ISO 9001:2015 company.                                      *
+ *                                                             *
+ ***************************************************************
+ *                                                             *
+ * This product is subject to U.S. laws governing export and   *
+ * re-export.                                                  *
+ *                                                             *
+ * For U.S. Government users, except as specifically granted   *
+ * by the ANSYS, Inc. software license agreement, the use,     *
+ * duplication, or disclosure by the United States Government  *
+ * is subject to restrictions stated in the ANSYS, Inc.        *
+ * software license agreement and FAR 12.212 (for non-DOD      *
+ * licenses).                                                  *
+ *                                                             *
+ ***************************************************************
+
+      Date: 12/02/2026      Time: 14:44:46  
+      ___________________________________________________ 
+     |                                                   |
+     |  LS-DYNA, A Program for Nonlinear Dynamic         |
+     |  Analysis of Structures in Three Dimensions       |
+     |  Date    : 05/28/2025    Time: 13:58:38           |
+     |  Version : mpp s R14                              |
+     |  Revision: R14.2-53-g05f4004db4                   |
+     |  AnLicVer: 2025 R2 (20250506+dl-73-g4dde854)      |
+     |                                                   |
+     |  Features enabled in this version:                |
+     |    Distributed Memory Parallel                    |
+     |    FFTW (multi-dimensional FFTW Library)          |
+     |    ANSYSLIC enabled                               |
+     |                                                   |
+     |  Licensed to: [company]                           |
+     |  Issued by  : [redacted]               |
+     |                                                   |
+     |  Platform   : Intel-MPI 2018 Xeon64               |
+     |  OS Level   : Linux CentOS 7.9 uom                |
+     |  Compiler   : Intel Fortran Compiler 19.0 AVX512  |
+     |  Hostname   : n005                                |
+     |  Precision  : Single precision (I4R4)             |
+     |                                                   |
+     |  Unauthorized use infringes Ansys Inc. copyrights |
+     |___________________________________________________|
+
+
+ Command line options: plabels=yes 
+                       i=[input file] 
+                       memory=500M 
+                       memory2=500M
+
+ Input file: [input file]                      
+
+ The native file format       : 32-bit small endian
+ Memory size from command line:   500000000,            0
+ Memory size from command line:   500000000,    500000000
+
+ Memory for the head node
+ Memory installed (MB)        :       192641
+ Memory available (MB)        :       187802
+
+ on UNIX computers note the following change:
+
+ ctrl-c interrupts ls-dyna and prompts for a sense  switch.
+ type the desired sense switch: sw1., sw2., etc. to continue
+ the execution.  ls-dyna will respond as explained in the users manual
+
+    type                      response
+   -----   ------------------------------------------------------------
+   quit    ls-dyna terminates.
+   stop    ls-dyna terminates.
+   sw1.    a restart file is written and ls-dyna terminates.
+   sw2.    ls-dyna responds with time and cycle numbers.    
+   sw3.    a restart file is written and ls-dyna continues calculations.
+   sw4.    a plot state is written and ls-dyna continues calculations.
+   sw5.    ls-dyna enters interactive graphics phase.
+   swa.    ls-dyna flushes all output i/o buffers.
+   swb.    a dynain is written and ls-dyna continues calculations.
+   swc.    a restart and dynain are written and ls-dyna continues calculations.
+   swd.    a restart and dynain are written and ls-dyna terminates.
+   swe.    stop dynamic relaxation just as though convergence
+   endtime=time change the termination time
+   lpri    toggle implicit lin. alg. solver output on/off.
+   nlpr    toggle implicit nonlinear solver output on/off.
+   iter    toggle implicit output to d3iter database on/off.
+   prof    output timing data to prof.out and continue.
+   conv    force implicit nonlinear convergence for current time step.
+   ttrm    terminate implicit time step, reduce time step, retry time step.
+   rtrm    terminate implicit at end of current time step.
+
+
+ ********  notice  ********  notice  ********  notice  ********
+ *                                                            *
+ * This is the LS-DYNA Finite Element code.                   *
+ *                                                            *
+ * Neither LST nor the authors assume any responsibility for  *
+ * the validity, accuracy, or applicability of any results    *
+ * obtained from this system. Users must verify their own     *
+ * results.                                                   *
+ *                                                            *
+ * LST endeavors to make the LS-DYNA code as complete,        *
+ * accurate and easy to use as possible.                      *
+ * Suggestions and comments are welcomed.  Please report any  *
+ * errors encountered in either the documentation or results  *
+ * immediately to LST through your site focus.                *
+ *                                                            *
+ * Copyright (C) 1990-2021                                    *
+ * by Livermore Software Technology, LLC                      *
+ * All rights reserved                                        *
+ *                                                            *
+ ********  notice  ********  notice  ********  notice  ********
+
+ Beginning of keyword reader                                   12/02/26 14:44:48
+
+                                                               12/02/26 14:44:50
+ Open include file: [input file]
+
+                                                               12/02/26 14:44:50
+ [ENTIRE INPUT INCLUDE SECTION REDACTED]
+  
+
+ Memory required to process keyword     :   27886548  
+ Additional dynamic memory required     :  156783433  
+
+
+ MPP execution with      64 procs
+
+ Initial reading of file                                       12/02/26 14:45:11
+ 
+ *** Warning 50134 (MPP+134)
+     Tracked node also belongs to reference segments
+     connectivity. This should not cause numerical problems.
+       tied interface #           = 5
+       tracked node #             = 1
+       segment #                  = 283
+       segment nodes:
+      2930 1 16 2935
+ Summary of warning messages for interface # = 5
+   number of warning messages                = 2591
+
+ *** Solid element cost is based on Xeon 64 hardware
+ *** Shell element cost is based on Xeon 64 hardware
+
+ Performing Decomposition -- Phase 1                           12/02/26 14:45:38
+
+ Performing Recursive Coordinate Bisection (RCB)
+
+ Memory required for decomposition      :   40206947  
+ Additional dynamic memory required     :  279643071  
+
+
+ Performing Decomposition -- Phase 2                           12/02/26 14:45:41
+
+ *** LSTC_REDUCE is ON
+
+ Performing Decomposition -- Phase 3                           12/02/26 14:45:46
+
+ input of data is completed
+
+ initial kinetic energy = 0.53911296E+09
+
+ The LS-DYNA time step size should not exceed     3.887E-07
+ to avoid contact instabilities.  If the step size is
+ bigger then scale the penalty of the offending surface.
+
+ The following binary output files are being created,
+ and contain data equivalent to the indicated ascii output files
+   binout0000: (on processor       0)
+    matsum                                  
+   binout0047: (on processor      47)
+    nodout                                  
+
+ Memory required to begin solution (memory=     41M memory2=   2292K)
+          Minimum   2291K on processor     0
+          Maximum   2292K on processor    62
+          Average   2291K
+
+ Additional dynamically allocated memory
+          Minimum     14M on processor    45
+          Maximum     28M on processor     0
+          Average     17M
+
+ Total allocated memory
+          Minimum     17M on processor    45
+          Maximum     30M on processor     0
+          Average     19M
+
+ initialization completed
+ Initial penetration for SI          1   0.00000 (tol=   0.00303)
+Initial penetration for SI          6   0.00000
+ Initial penetration for SI          7   0.00001 (tol=   0.00303)
+       1 t 0.0000E+00 dt 1.18E-07 flush i/o buffers            12/02/26 14:45:47
+       1 t 0.0000E+00 dt 1.18E-07 write d3plot file            12/02/26 14:45:47
+ cpu time per zone cycle............         8 nanoseconds
+ average cpu time per zone cycle....        29 nanoseconds
+ average clock time per zone cycle..       106 nanoseconds
+
+ estimated total cpu time          =     35490 sec (       9 hrs 51 mins)
+ estimated cpu time to complete    =     35447 sec (       9 hrs 50 mins)
+ estimated total clock time        =    129746 sec (      36 hrs  2 mins)
+ estimated clock time to complete  =    129683 sec (      36 hrs  1 mins)
+ termination time                  = 6.500E-02
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263590 at int. point 1
+       2.0022E-01 > failure crit 2.0000E-01 at time 8.3653E-05
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1263589 at int. point 1
+      -2.0014E-01 > failure crit -2.0000E-01 at time 8.5191E-05
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263591 at int. point 1
+       2.0024E-01 > failure crit 2.0000E-01 at time 1.1797E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1259172 at int. point 1
+       2.0005E-01 > failure crit 2.0000E-01 at time 1.2873E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259171 at int. point 1
+       2.0028E-01 > failure crit 2.0000E-01 at time 1.3915E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263588 at int. point 1
+       2.0014E-01 > failure crit 2.0000E-01 at time 1.4849E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263684 at int. point 1
+       2.0028E-01 > failure crit 2.0000E-01 at time 1.5784E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263683 at int. point 1
+       2.0027E-01 > failure crit 2.0000E-01 at time 1.6459E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1259173 at int. point 1
+       2.0055E-01 > failure crit 2.0000E-01 at time 1.8198E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1254754 at int. point 1
+       2.0017E-01 > failure crit 2.0000E-01 at time 1.8387E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259170 at int. point 1
+       2.0014E-01 > failure crit 2.0000E-01 at time 1.8482E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1254753 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 1.9026E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263685 at int. point 1
+       2.0023E-01 > failure crit 2.0000E-01 at time 1.9476E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1259266 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 2.1404E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263682 at int. point 1
+       2.0021E-01 > failure crit 2.0000E-01 at time 2.2434E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263592 at int. point 1
+       2.0000E-01 > failure crit 2.0000E-01 at time 2.2990E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263587 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 2.3025E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259265 at int. point 1
+       2.0024E-01 > failure crit 2.0000E-01 at time 2.3167E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1250336 at int. point 1
+       2.0036E-01 > failure crit 2.0000E-01 at time 2.4114E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263777 at int. point 1
+       2.0008E-01 > failure crit 2.0000E-01 at time 2.4197E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1254755 at int. point 1
+       2.0015E-01 > failure crit 2.0000E-01 at time 2.4268E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1250335 at int. point 1
+       2.0007E-01 > failure crit 2.0000E-01 at time 2.4753E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1254752 at int. point 1
+       2.0050E-01 > failure crit 2.0000E-01 at time 2.5060E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263778 at int. point 1
+       2.0010E-01 > failure crit 2.0000E-01 at time 2.6185E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1254848 at int. point 1
+       2.0017E-01 > failure crit 2.0000E-01 at time 2.7036E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     volumetric strain of element 1259267 at int. point 1
+      -2.0012E-01 > failure crit -2.0000E-01 at time 2.7462E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1259264 at int. point 1
+      -2.0050E-01 > failure crit -2.0000E-01 at time 2.8764E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263779 at int. point 1
+       2.0012E-01 > failure crit 2.0000E-01 at time 2.9131E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1254847 at int. point 1
+      -2.0025E-01 > failure crit -2.0000E-01 at time 2.9237E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1259174 at int. point 1
+       2.0014E-01 > failure crit 2.0000E-01 at time 2.9687E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1245918 at int. point 1
+       2.0002E-01 > failure crit 2.0000E-01 at time 2.9888E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263686 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 3.0030E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1250337 at int. point 1
+       2.0037E-01 > failure crit 2.0000E-01 at time 3.0278E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259169 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 3.0586E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1245917 at int. point 1
+       2.0008E-01 > failure crit 2.0000E-01 at time 3.0598E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263681 at int. point 1
+       2.0022E-01 > failure crit 2.0000E-01 at time 3.0598E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263776 at int. point 1
+       2.0018E-01 > failure crit 2.0000E-01 at time 3.0917E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1259360 at int. point 1
+       2.0003E-01 > failure crit 2.0000E-01 at time 3.1201E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1250334 at int. point 1
+       2.0041E-01 > failure crit 2.0000E-01 at time 3.1450E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1250430 at int. point 1
+       2.0028E-01 > failure crit 2.0000E-01 at time 3.2799E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1254849 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 3.3343E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259359 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 3.3402E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1254846 at int. point 1
+      -2.0014E-01 > failure crit -2.0000E-01 at time 3.4585E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1250429 at int. point 1
+      -2.0014E-01 > failure crit -2.0000E-01 at time 3.5106E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263586 at int. point 1
+       2.0002E-01 > failure crit 2.0000E-01 at time 3.5153E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263593 at int. point 1
+       2.0005E-01 > failure crit 2.0000E-01 at time 3.5579E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1241500 at int. point 1
+       2.0010E-01 > failure crit 2.0000E-01 at time 3.5709E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1254756 at int. point 1
+       2.0012E-01 > failure crit 2.0000E-01 at time 3.5993E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1245919 at int. point 1
+       2.0036E-01 > failure crit 2.0000E-01 at time 3.6254E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1241499 at int. point 1
+       2.0003E-01 > failure crit 2.0000E-01 at time 3.6490E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1254942 at int. point 1
+       2.0000E-01 > failure crit 2.0000E-01 at time 3.6502E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263871 at int. point 1
+       2.0007E-01 > failure crit 2.0000E-01 at time 3.7177E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     volumetric strain of element 1259268 at int. point 1
+      -2.0039E-01 > failure crit -2.0000E-01 at time 3.7236E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1259361 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 3.7271E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1245916 at int. point 1
+       2.0006E-01 > failure crit 2.0000E-01 at time 3.7579E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1254751 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 3.8052E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263775 at int. point 1
+       2.0006E-01 > failure crit 2.0000E-01 at time 3.8111E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263780 at int. point 1
+       2.0015E-01 > failure crit 2.0000E-01 at time 3.8170E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259263 at int. point 1
+       2.0019E-01 > failure crit 2.0000E-01 at time 3.8407E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1259358 at int. point 1
+      -2.0028E-01 > failure crit -2.0000E-01 at time 3.8537E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1246012 at int. point 1
+       2.0019E-01 > failure crit 2.0000E-01 at time 3.8585E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263872 at int. point 1
+       2.0018E-01 > failure crit 2.0000E-01 at time 3.8656E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     volumetric strain of element 1250431 at int. point 1
+      -2.0006E-01 > failure crit -2.0000E-01 at time 3.9437E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263873 at int. point 1
+       2.0011E-01 > failure crit 2.0000E-01 at time 3.9993E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1250428 at int. point 1
+      -2.0006E-01 > failure crit -2.0000E-01 at time 4.0336E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1254941 at int. point 1
+       2.0010E-01 > failure crit 2.0000E-01 at time 4.0336E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263680 at int. point 1
+       2.0008E-01 > failure crit 2.0000E-01 at time 4.0454E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263687 at int. point 1
+       2.0012E-01 > failure crit 2.0000E-01 at time 4.0537E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263870 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 4.0691E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1246011 at int. point 1
+      -2.0007E-01 > failure crit -2.0000E-01 at time 4.0939E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1237082 at int. point 1
+       2.0013E-01 > failure crit 2.0000E-01 at time 4.1543E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1250524 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 4.1921E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1250338 at int. point 1
+       2.0013E-01 > failure crit 2.0000E-01 at time 4.2075E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1237081 at int. point 1
+       2.0008E-01 > failure crit 2.0000E-01 at time 4.2383E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1241501 at int. point 1
+       2.0022E-01 > failure crit 2.0000E-01 at time 4.2418E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1259175 at int. point 1
+       2.0003E-01 > failure crit 2.0000E-01 at time 4.2619E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1254943 at int. point 1
+       2.0006E-01 > failure crit 2.0000E-01 at time 4.3590E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     volumetric strain of element 1254850 at int. point 1
+      -2.0047E-01 > failure crit -2.0000E-01 at time 4.3625E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259168 at int. point 1
+       2.0006E-01 > failure crit 2.0000E-01 at time 4.4146E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1241594 at int. point 1
+       2.0027E-01 > failure crit 2.0000E-01 at time 4.4382E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1254940 at int. point 1
+      -2.0007E-01 > failure crit -2.0000E-01 at time 4.4820E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1259454 at int. point 1
+       2.0003E-01 > failure crit 2.0000E-01 at time 4.4820E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1254845 at int. point 1
+      -2.0006E-01 > failure crit -2.0000E-01 at time 4.4832E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1250333 at int. point 1
+       2.0007E-01 > failure crit 2.0000E-01 at time 4.4998E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     volumetric strain of element 1246013 at int. point 1
+      -2.0019E-01 > failure crit -2.0000E-01 at time 4.5234E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     volumetric strain of element 1259362 at int. point 1
+      -2.0020E-01 > failure crit -2.0000E-01 at time 4.5282E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259453 at int. point 1
+       2.0008E-01 > failure crit 2.0000E-01 at time 4.5566E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1241498 at int. point 1
+       2.0005E-01 > failure crit 2.0000E-01 at time 4.5850E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1246010 at int. point 1
+      -2.0016E-01 > failure crit -2.0000E-01 at time 4.6122E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259357 at int. point 1
+       2.0005E-01 > failure crit 2.0000E-01 at time 4.6370E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1250523 at int. point 1
+       2.0015E-01 > failure crit 2.0000E-01 at time 4.6701E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1241593 at int. point 1
+      -2.0028E-01 > failure crit -2.0000E-01 at time 4.6832E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1232664 at int. point 1
+       2.0028E-01 > failure crit 2.0000E-01 at time 4.7364E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1246106 at int. point 1
+       2.0007E-01 > failure crit 2.0000E-01 at time 4.7553E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263874 at int. point 1
+       2.0016E-01 > failure crit 2.0000E-01 at time 4.7589E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263774 at int. point 1
+       2.0012E-01 > failure crit 2.0000E-01 at time 4.7778E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263869 at int. point 1
+       2.0002E-01 > failure crit 2.0000E-01 at time 4.7991E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1245920 at int. point 1
+       2.0005E-01 > failure crit 2.0000E-01 at time 4.8086E-04
+      
+     Message 40487 (SOL+487) exceeds 50 times
+     Further printing will be suppressed from screen, messag and d3hsp
+     You can change the limit (MSGMAX) at field 4 of card 2 of *CONTROL_OUTPUT
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1232663 at int. point 1
+       2.0010E-01 > failure crit 2.0000E-01 at time 4.8275E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259262 at int. point 1
+       2.0010E-01 > failure crit 2.0000E-01 at time 4.8725E-04
+      
+     Message 40487 (SOL+487) exceeds 50 times
+     Further printing will be suppressed from screen, messag and d3hsp
+     You can change the limit (MSGMAX) at field 4 of card 2 of *CONTROL_OUTPUT
+    5000 t 5.9149E-04 dt 1.18E-07 flush i/o buffers            12/02/26 14:47:34
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1219410 at int. point 1
+       2.0037E-01 > failure crit 2.0000E-01 at time 6.4888E-04
+    5494 t 6.4995E-04 dt 1.18E-07 write d3plot file            12/02/26 14:47:44
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1214992 at int. point 1
+       2.0025E-01 > failure crit 2.0000E-01 at time 7.0746E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1214991 at int. point 1
+       2.0008E-01 > failure crit 2.0000E-01 at time 7.1846E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1219411 at int. point 1
+       2.0005E-01 > failure crit 2.0000E-01 at time 7.1929E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1219504 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 7.3372E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1210574 at int. point 1
+       2.0032E-01 > failure crit 2.0000E-01 at time 7.6603E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1210573 at int. point 1
+       2.0003E-01 > failure crit 2.0000E-01 at time 7.7727E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1214993 at int. point 1
+       2.0022E-01 > failure crit 2.0000E-01 at time 7.7834E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1214990 at int. point 1
+       2.0002E-01 > failure crit 2.0000E-01 at time 7.8402E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1215086 at int. point 1
+       2.0008E-01 > failure crit 2.0000E-01 at time 7.9253E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1219505 at int. point 1
+      -2.0032E-01 > failure crit -2.0000E-01 at time 8.0188E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1215085 at int. point 1
+      -2.0015E-01 > failure crit -2.0000E-01 at time 8.1904E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1206156 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 8.2472E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1219598 at int. point 1
+       2.0002E-01 > failure crit 2.0000E-01 at time 8.2827E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1206155 at int. point 1
+       2.0007E-01 > failure crit 2.0000E-01 at time 8.3631E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1210575 at int. point 1
+       2.0024E-01 > failure crit 2.0000E-01 at time 8.3738E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1219412 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 8.4140E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1210572 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 8.4317E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1210668 at int. point 1
+       2.0009E-01 > failure crit 2.0000E-01 at time 8.5122E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1215087 at int. point 1
+      -2.0006E-01 > failure crit -2.0000E-01 at time 8.6034E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1215084 at int. point 1
+      -2.0003E-01 > failure crit -2.0000E-01 at time 8.7031E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1210667 at int. point 1
+      -2.0044E-01 > failure crit -2.0000E-01 at time 8.7765E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1201738 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 8.8345E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1215180 at int. point 1
+       2.0006E-01 > failure crit 2.0000E-01 at time 8.8747E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1201737 at int. point 1
+       2.0013E-01 > failure crit 2.0000E-01 at time 8.9528E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1206157 at int. point 1
+       2.0003E-01 > failure crit 2.0000E-01 at time 8.9634E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1214994 at int. point 1
+       2.0003E-01 > failure crit 2.0000E-01 at time 9.0119E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1206154 at int. point 1
+       2.0007E-01 > failure crit 2.0000E-01 at time 9.0202E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1219506 at int. point 1
+      -2.0028E-01 > failure crit -2.0000E-01 at time 9.0971E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1206250 at int. point 1
+       2.0006E-01 > failure crit 2.0000E-01 at time 9.1007E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1219599 at int. point 1
+      -2.0027E-01 > failure crit -2.0000E-01 at time 9.1433E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1210669 at int. point 1
+      -2.0029E-01 > failure crit -2.0000E-01 at time 9.1895E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1210666 at int. point 1
+      -2.0007E-01 > failure crit -2.0000E-01 at time 9.2889E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1214989 at int. point 1
+       2.0006E-01 > failure crit 2.0000E-01 at time 9.3598E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1206249 at int. point 1
+      -2.0015E-01 > failure crit -2.0000E-01 at time 9.3622E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1219692 at int. point 1
+       2.0006E-01 > failure crit 2.0000E-01 at time 9.3622E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1197320 at int. point 1
+       2.0020E-01 > failure crit 2.0000E-01 at time 9.4226E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1210762 at int. point 1
+       2.0008E-01 > failure crit 2.0000E-01 at time 9.4675E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1215179 at int. point 1
+       2.0009E-01 > failure crit 2.0000E-01 at time 9.4876E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1197319 at int. point 1
+       2.0028E-01 > failure crit 2.0000E-01 at time 9.5432E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1201739 at int. point 1
+       2.0020E-01 > failure crit 2.0000E-01 at time 9.5527E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1210576 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 9.6048E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1201736 at int. point 1
+       2.0003E-01 > failure crit 2.0000E-01 at time 9.6071E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1215088 at int. point 1
+      -2.0007E-01 > failure crit -2.0000E-01 at time 9.6864E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1201832 at int. point 1
+       2.0007E-01 > failure crit 2.0000E-01 at time 9.6888E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1215181 at int. point 1
+      -2.0037E-01 > failure crit -2.0000E-01 at time 9.7302E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1206251 at int. point 1
+      -2.0034E-01 > failure crit -2.0000E-01 at time 9.7763E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1215178 at int. point 1
+      -2.0017E-01 > failure crit -2.0000E-01 at time 9.7964E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1215083 at int. point 1
+      -2.0035E-01 > failure crit -2.0000E-01 at time 9.7988E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1219413 at int. point 1
+       2.0012E-01 > failure crit 2.0000E-01 at time 9.8568E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1219600 at int. point 1
+      -2.0030E-01 > failure crit -2.0000E-01 at time 9.8757E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1206248 at int. point 1
+      -2.0046E-01 > failure crit -2.0000E-01 at time 9.8769E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1215274 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 9.9443E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1201831 at int. point 1
+      -2.0050E-01 > failure crit -2.0000E-01 at time 9.9502E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1210571 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 9.9550E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1192902 at int. point 1
+       2.0023E-01 > failure crit 2.0000E-01 at time 1.0012E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1206344 at int. point 1
+       2.0000E-01 > failure crit 2.0000E-01 at time 1.0060E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1210761 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 1.0082E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1192901 at int. point 1
+       2.0016E-01 > failure crit 2.0000E-01 at time 1.0134E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1197321 at int. point 1
+       2.0007E-01 > failure crit 2.0000E-01 at time 1.0143E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1214995 at int. point 1
+       2.0006E-01 > failure crit 2.0000E-01 at time 1.0153E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1197318 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 1.0192E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1206158 at int. point 1
+       2.0005E-01 > failure crit 2.0000E-01 at time 1.0201E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1210670 at int. point 1
+      -2.0026E-01 > failure crit -2.0000E-01 at time 1.0272E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1197414 at int. point 1
+       2.0006E-01 > failure crit 2.0000E-01 at time 1.0277E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1210763 at int. point 1
+      -2.0013E-01 > failure crit -2.0000E-01 at time 1.0318E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1201833 at int. point 1
+      -2.0011E-01 > failure crit -2.0000E-01 at time 1.0362E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1210760 at int. point 1
+      -2.0015E-01 > failure crit -2.0000E-01 at time 1.0384E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1210665 at int. point 1
+      -2.0035E-01 > failure crit -2.0000E-01 at time 1.0387E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1201830 at int. point 1
+      -2.0010E-01 > failure crit -2.0000E-01 at time 1.0464E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1215182 at int. point 1
+      -2.0026E-01 > failure crit -2.0000E-01 at time 1.0465E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1210856 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 1.0532E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1197413 at int. point 1
+      -2.0001E-01 > failure crit -2.0000E-01 at time 1.0536E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1206153 at int. point 1
+       2.0009E-01 > failure crit 2.0000E-01 at time 1.0549E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1219693 at int. point 1
+       2.0010E-01 > failure crit 2.0000E-01 at time 1.0555E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     volumetric strain of element 1219507 at int. point 1
+      -2.0011E-01 > failure crit -2.0000E-01 at time 1.0562E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1188484 at int. point 1
+       2.0018E-01 > failure crit 2.0000E-01 at time 1.0600E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1215177 at int. point 1
+      -2.0025E-01 > failure crit -2.0000E-01 at time 1.0605E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1201926 at int. point 1
+       2.0006E-01 > failure crit 2.0000E-01 at time 1.0654E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1206343 at int. point 1
+       2.0016E-01 > failure crit 2.0000E-01 at time 1.0674E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1214988 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 1.0697E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 60)
+     effective strain of element 1219786 at int. point 1
+       2.0055E-01 > failure crit 2.0000E-01 at time 1.0709E-03
+      
+     Message 40487 (SOL+487) exceeds 50 times
+     Further printing will be suppressed from screen, messag and d3hsp
+     You can change the limit (MSGMAX) at field 4 of card 2 of *CONTROL_OUTPUT
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1188483 at int. point 1
+       2.0019E-01 > failure crit 2.0000E-01 at time 1.0724E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1192900 at int. point 1
+       2.0002E-01 > failure crit 2.0000E-01 at time 1.0776E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1215273 at int. point 1
+       2.0013E-01 > failure crit 2.0000E-01 at time 1.0859E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1206342 at int. point 1
+      -2.0007E-01 > failure crit -2.0000E-01 at time 1.0972E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1206247 at int. point 1
+      -2.0019E-01 > failure crit -2.0000E-01 at time 1.0976E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1197412 at int. point 1
+      -2.0012E-01 > failure crit -2.0000E-01 at time 1.1052E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1192995 at int. point 1
+      -2.0043E-01 > failure crit -2.0000E-01 at time 1.1123E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1201735 at int. point 1
+       2.0015E-01 > failure crit 2.0000E-01 at time 1.1143E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1210759 at int. point 1
+      -2.0026E-01 > failure crit -2.0000E-01 at time 1.1194E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1215082 at int. point 1
+      -2.0023E-01 > failure crit -2.0000E-01 at time 1.1259E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1201925 at int. point 1
+       2.0018E-01 > failure crit 2.0000E-01 at time 1.1266E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1215272 at int. point 1
+      -2.0019E-01 > failure crit -2.0000E-01 at time 1.1273E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1210570 at int. point 1
+       2.0003E-01 > failure crit 2.0000E-01 at time 1.1297E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1184065 at int. point 1
+       2.0014E-01 > failure crit 2.0000E-01 at time 1.1314E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1188482 at int. point 1
+       2.0008E-01 > failure crit 2.0000E-01 at time 1.1363E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1210855 at int. point 1
+       2.0009E-01 > failure crit 2.0000E-01 at time 1.1455E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     effective strain of element 1214987 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 1.1544E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 44)
+     volumetric strain of element 1201924 at int. point 1
+      -2.0023E-01 > failure crit -2.0000E-01 at time 1.1560E-03
+      
+     Message 40487 (SOL+487) exceeds 50 times
+     Further printing will be suppressed from screen, messag and d3hsp
+     You can change the limit (MSGMAX) at field 4 of card 2 of *CONTROL_OUTPUT
+   10000 t 1.1831E-03 dt 1.18E-07 flush i/o buffers            12/02/26 14:49:20
+   10987 t 1.2999E-03 dt 1.18E-07 write d3plot file            12/02/26 14:49:41
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1144304 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 1.6498E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     effective strain of element 1144303 at int. point 1
+       2.0022E-01 > failure crit 2.0000E-01 at time 1.6637E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1139886 at int. point 1
+       2.0002E-01 > failure crit 2.0000E-01 at time 1.7089E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     effective strain of element 1139885 at int. point 1
+       2.0028E-01 > failure crit 2.0000E-01 at time 1.7230E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1144305 at int. point 1
+       2.0017E-01 > failure crit 2.0000E-01 at time 1.7230E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     effective strain of element 1144302 at int. point 1
+       2.0106E-01 > failure crit 2.0000E-01 at time 1.7251E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1144398 at int. point 1
+       2.0019E-01 > failure crit 2.0000E-01 at time 1.7362E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     volumetric strain of element 1144397 at int. point 1
+      -2.0040E-01 > failure crit -2.0000E-01 at time 1.7609E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1135468 at int. point 1
+       2.0012E-01 > failure crit 2.0000E-01 at time 1.7682E-03
+   15000 t 1.7754E-03 dt 1.18E-07 flush i/o buffers            12/02/26 14:51:06
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     effective strain of element 1135467 at int. point 1
+       2.0017E-01 > failure crit 2.0000E-01 at time 1.7823E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1139887 at int. point 1
+       2.0006E-01 > failure crit 2.0000E-01 at time 1.7823E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     effective strain of element 1139884 at int. point 1
+       2.0030E-01 > failure crit 2.0000E-01 at time 1.7842E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1139980 at int. point 1
+       2.0017E-01 > failure crit 2.0000E-01 at time 1.7955E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     volumetric strain of element 1144399 at int. point 1
+      -2.0029E-01 > failure crit -2.0000E-01 at time 1.8024E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     volumetric strain of element 1144396 at int. point 1
+      -2.0039E-01 > failure crit -2.0000E-01 at time 1.8144E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     volumetric strain of element 1139979 at int. point 1
+      -2.0017E-01 > failure crit -2.0000E-01 at time 1.8200E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1131050 at int. point 1
+       2.0013E-01 > failure crit 2.0000E-01 at time 1.8274E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1144492 at int. point 1
+       2.0010E-01 > failure crit 2.0000E-01 at time 1.8366E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     effective strain of element 1131049 at int. point 1
+       2.0000E-01 > failure crit 2.0000E-01 at time 1.8414E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1135469 at int. point 1
+       2.0020E-01 > failure crit 2.0000E-01 at time 1.8416E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     effective strain of element 1135466 at int. point 1
+       2.0100E-01 > failure crit 2.0000E-01 at time 1.8433E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1144306 at int. point 1
+       2.0002E-01 > failure crit 2.0000E-01 at time 1.8503E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1135562 at int. point 1
+       2.0022E-01 > failure crit 2.0000E-01 at time 1.8548E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     volumetric strain of element 1139981 at int. point 1
+      -2.0023E-01 > failure crit -2.0000E-01 at time 1.8617E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     volumetric strain of element 1139978 at int. point 1
+      -2.0008E-01 > failure crit -2.0000E-01 at time 1.8737E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 46)
+     effective strain of element 1263580 at int. point 1
+       2.0000E-01 > failure crit 2.0000E-01 at time 1.8772E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     volumetric strain of element 1135561 at int. point 1
+      -2.0039E-01 > failure crit -2.0000E-01 at time 1.8792E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     effective strain of element 1144301 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 1.8843E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1126632 at int. point 1
+       2.0032E-01 > failure crit 2.0000E-01 at time 1.8867E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1140074 at int. point 1
+       2.0009E-01 > failure crit 2.0000E-01 at time 1.8960E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     effective strain of element 1144491 at int. point 1
+       2.0003E-01 > failure crit 2.0000E-01 at time 1.8973E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1131051 at int. point 1
+       2.0016E-01 > failure crit 2.0000E-01 at time 1.9008E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     effective strain of element 1126631 at int. point 1
+       2.0015E-01 > failure crit 2.0000E-01 at time 1.9009E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     effective strain of element 1131048 at int. point 1
+       2.0084E-01 > failure crit 2.0000E-01 at time 1.9027E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1139888 at int. point 1
+       2.0009E-01 > failure crit 2.0000E-01 at time 1.9097E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     volumetric strain of element 1144400 at int. point 1
+      -2.0021E-01 > failure crit -2.0000E-01 at time 1.9121E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1131144 at int. point 1
+       2.0025E-01 > failure crit 2.0000E-01 at time 1.9141E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     volumetric strain of element 1144493 at int. point 1
+      -2.0010E-01 > failure crit -2.0000E-01 at time 1.9171E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     volumetric strain of element 1135563 at int. point 1
+      -2.0008E-01 > failure crit -2.0000E-01 at time 1.9209E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     volumetric strain of element 1144490 at int. point 1
+      -2.0022E-01 > failure crit -2.0000E-01 at time 1.9248E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     volumetric strain of element 1144395 at int. point 1
+      -2.0002E-01 > failure crit -2.0000E-01 at time 1.9256E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     volumetric strain of element 1135560 at int. point 1
+      -2.0010E-01 > failure crit -2.0000E-01 at time 1.9330E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     volumetric strain of element 1131143 at int. point 1
+      -2.0048E-01 > failure crit -2.0000E-01 at time 1.9386E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1144586 at int. point 1
+       2.0005E-01 > failure crit 2.0000E-01 at time 1.9431E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 42)
+     effective strain of element 1139883 at int. point 1
+       2.0009E-01 > failure crit 2.0000E-01 at time 1.9437E-03
+ 
+ *** Warning 40487 (SOL+487) (processor # 56)
+     effective strain of element 1122214 at int. point 1
+       2.0021E-01 > failure crit 2.0000E-01 at time 1.9460E-03
+   16471 t 1.9499E-03 dt 1.18E-07 write d3plot file            12/02/26 14:51:37
+
+ *** Sense switch: sw1. detected in kill file
+ 
+ *** termination due to sense switch: sw1. ***
+   16501 t 1.9536E-03 dt 1.18E-07 write d3dump01 file          12/02/26 14:52:03
+   16501 t 1.9536E-03 dt 1.18E-07 flush i/o buffers            12/02/26 14:52:03
+   16501 t 1.9536E-03 dt 1.18E-07 write d3plot file            12/02/26 14:52:03
+
+ N o r m a l    t e r m i n a t i o n                          12/02/26 14:52:06
+
+ Memory required to complete solution (memory=     41M memory2=   2292K)
+          Minimum   2291K on processor     0
+          Maximum   2292K on processor    62
+          Average   2291K
+
+ Additional dynamically allocated memory
+          Minimum     14M on processor    45
+          Maximum     28M on processor     0
+          Average     17M
+
+ Total allocated memory
+          Minimum     17M on processor    45
+          Maximum     30M on processor     0
+          Average     19M
+
+ T i m i n g   i n f o r m a t i o n
+                        CPU(seconds)   %CPU  Clock(seconds) %Clock
+  ----------------------------------------------------------------
+  Keyword Processing ... 2.2794E+01    5.45     2.2892E+01    5.18
+    KW Reading ......... 1.7687E-01    0.04     1.7773E-01    0.04
+    KW Writing ......... 8.2556E-03    0.00     3.1481E-02    0.01
+  MPP Decomposition .... 3.1458E+01    7.52     3.4530E+01    7.81
+    Init Proc .......... 2.6880E+01    6.43     2.7141E+01    6.14
+    Decomposition ...... 2.5702E+00    0.61     2.5790E+00    0.58
+    Translation ........ 2.0079E+00    0.48     4.8105E+00    1.09
+  Initialization ....... 3.0433E+00    0.73     3.2335E+00    0.73
+    Init Proc Phase 1 .. 4.5044E-01    0.11     5.5062E-01    0.12
+    Init Proc Phase 2 .. 1.1269E-01    0.03     1.1491E-01    0.03
+  Element processing ... 1.3795E+02   32.98     1.3834E+02   31.30
+    Solids ............. 1.3758E+02   32.89     1.3795E+02   31.22
+    E Other ............ 1.1245E-01    0.03     1.1343E-01    0.03
+  Binary databases ..... 3.5883E+00    0.86     3.6288E+00    0.82
+  ASCII database ....... 2.6549E+00    0.63     2.7103E+00    0.61
+  Contact algorithm .... 5.1665E+01   12.35     5.1804E+01   11.72
+    Interf. ID         1 1.5967E+01    3.82     1.5999E+01    3.62
+    Interf. ID         2 1.9803E+01    4.73     1.9858E+01    4.49
+    Interf. ID         3 1.8668E+00    0.45     1.8715E+00    0.42
+    Interf. ID         4 4.2742E-02    0.01     4.3158E-02    0.01
+    Interf. ID         6 1.8205E-02    0.00     1.8287E-02    0.00
+    Interf. ID         7 5.3725E-02    0.01     5.3879E-02    0.01
+  Rigid Bodies ......... 1.4117E-01    0.03     1.4461E-01    0.03
+    Mass Scaling ....... 3.0165E-02    0.01     3.0229E-02    0.01
+    Update nodes ....... 4.7495E-02    0.01     5.0954E-02    0.01
+  Time step size ....... 5.9885E+01   14.32     6.0022E+01   13.58
+  Rigid wall ........... 1.0948E+01    2.62     1.0965E+01    2.48
+  Group force file ..... 4.3499E-02    0.01     6.3928E-02    0.01
+  Others ............... 2.2414E+01    5.36     2.3240E+01    5.26
+    Force Sharing ...... 2.0944E+01    5.01     2.0990E+01    4.75
+  Misc. 1 .............. 2.6094E+01    6.24     2.6185E+01    5.93
+    Scale Masses ....... 1.3388E-02    0.00     1.3665E-02    0.00
+    Force Constraints .. 1.3152E-02    0.00     1.3214E-02    0.00
+    Force to Accel ..... 1.4612E+00    0.35     1.4592E+00    0.33
+    Constraint Sharing . 1.7510E-02    0.00     1.7672E-02    0.00
+  Misc. 2 .............. 1.7431E+01    4.17     1.7465E+01    3.95
+  Misc. 3 .............. 2.3445E+01    5.60     4.1929E+01    9.49
+  Misc. 4 .............. 4.7581E+00    1.14     4.7890E+00    1.08
+    Timestep Init ...... 4.6037E+00    1.10     4.6144E+00    1.04
+    Apply Loads ........ 8.1031E-02    0.02     9.4697E-02    0.02
+  ----------------------------------------------------------------
+  T o t a l s            4.1831E+02  100.00     4.4194E+02  100.00
+
+ Problem time       =    1.9536E-03
+ Problem cycle      =     16501
+ Total CPU time     =       418 seconds (   0 hours  6 minutes 58 seconds)
+ CPU time per zone cycle  =         10.297 nanoseconds
+ Clock time per zone cycle=         10.455 nanoseconds
+
+ Parallel execution with     64 MPP proc
+ NLQ used/max                96/    96
+
+  C P U   T i m i n g   i n f o r m a t i o n
+
+  Processor   Hostname                              CPU/Avg_CPU  CPU(seconds)
+  ---------------------------------------------------------------------------
+  #       0   n005                                      0.92846   3.8851E+02
+  #       1   n005                                      0.99224   4.1520E+02
+  #       2   n005                                      0.99296   4.1550E+02
+  #       3   n005                                      0.99332   4.1565E+02
+  #       4   n005                                      0.99399   4.1593E+02
+  #       5   n005                                      1.01098   4.2304E+02
+  #       6   n005                                      1.02670   4.2962E+02
+  #       7   n005                                      1.00801   4.2180E+02
+  #       8   n005                                      1.00551   4.2075E+02
+  #       9   n005                                      1.00018   4.1852E+02
+  #      10   n005                                      1.00371   4.2000E+02
+  #      11   n005                                      1.00049   4.1865E+02
+  #      12   n005                                      1.00782   4.2172E+02
+  #      13   n005                                      0.99332   4.1565E+02
+  #      14   n005                                      0.99893   4.1800E+02
+  #      15   n005                                      1.01217   4.2354E+02
+  #      16   n005                                      1.01112   4.2310E+02
+  #      17   n005                                      1.01428   4.2442E+02
+  #      18   n005                                      1.00221   4.1937E+02
+  #      19   n005                                      0.99872   4.1791E+02
+  #      20   n005                                      1.00386   4.2006E+02
+  #      21   n005                                      0.99332   4.1565E+02
+  #      22   n005                                      0.99248   4.1530E+02
+  #      23   n005                                      0.99365   4.1579E+02
+  #      24   n005                                      0.99172   4.1498E+02
+  #      25   n005                                      1.03741   4.3410E+02
+  #      26   n005                                      0.99377   4.1584E+02
+  #      27   n005                                      0.99212   4.1515E+02
+  #      28   n005                                      0.99236   4.1525E+02
+  #      29   n005                                      1.01827   4.2609E+02
+  #      30   n005                                      0.99480   4.1627E+02
+  #      31   n005                                      0.99270   4.1539E+02
+  #      32   n006                                      0.99846   4.1780E+02
+  #      33   n006                                      0.99889   4.1798E+02
+  #      34   n006                                      0.99855   4.1784E+02
+  #      35   n006                                      0.99881   4.1795E+02
+  #      36   n006                                      0.99939   4.1819E+02
+  #      37   n006                                      0.99850   4.1782E+02
+  #      38   n006                                      0.99893   4.1800E+02
+  #      39   n006                                      0.99853   4.1783E+02
+  #      40   n006                                      1.00230   4.1941E+02
+  #      41   n006                                      1.00242   4.1946E+02
+  #      42   n006                                      1.00085   4.1880E+02
+  #      43   n006                                      1.00156   4.1910E+02
+  #      44   n006                                      1.00343   4.1988E+02
+  #      45   n006                                      1.00383   4.2005E+02
+  #      46   n006                                      1.00187   4.1923E+02
+  #      47   n006                                      0.99800   4.1761E+02
+  #      48   n006                                      0.99996   4.1843E+02
+  #      49   n006                                      0.99838   4.1777E+02
+  #      50   n006                                      0.99829   4.1773E+02
+  #      51   n006                                      0.99810   4.1765E+02
+  #      52   n006                                      0.99843   4.1779E+02
+  #      53   n006                                      0.99819   4.1769E+02
+  #      54   n006                                      0.99848   4.1781E+02
+  #      55   n006                                      0.99819   4.1769E+02
+  #      56   n006                                      1.00161   4.1912E+02
+  #      57   n006                                      1.00159   4.1911E+02
+  #      58   n006                                      1.00163   4.1913E+02
+  #      59   n006                                      1.00104   4.1888E+02
+  #      60   n006                                      1.00486   4.2048E+02
+  #      61   n006                                      1.00343   4.1988E+02
+  #      62   n006                                      0.99862   4.1787E+02
+  #      63   n006                                      1.00331   4.1983E+02
+  ---------------------------------------------------------------------------
+  T o t a l s                                                     2.6781E+04
+
+
+ Start time   12/02/2026 14:44:46  
+ End time     12/02/2026 14:52:08  
+ Elapsed time     442 seconds for   16501 cycles using    64 MPP procs
+             (      0 hour   7 minutes 22 seconds)
+
+ N o r m a l    t e r m i n a t i o n                          12/02/26 14:52:08

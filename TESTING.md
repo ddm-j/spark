@@ -104,14 +104,15 @@ In the directory from step 5, after a run that wrote `d3dump01`, set
 
 From the runs above, please send:
 
-- [ ] `spark-run.log` (full stdout) from a normal run, ideally R14–R16
+- [x] full stdout of a run: received (R14, stopped with `sw1.`)
 - [x] `d3hsp` (excerpt), `kill_by_pid` and `status.out`: received, see
   `tests/artifacts/r14_2/`. The real `kill_by_pid` format works with rj's
   fixed-field read, checked against the v2.08 binary.
-- [ ] `d3hsp` tail from a run that **finished**: the termination and timing
-  block at the end (`tail -100 d3hsp`)
-- [ ] stdout from a run stopped with `echo "sw1." > d3kil`
-- [ ] stdout from the Ctrl-C run (step 6)
+- [x] `d3hsp` tail from a finished run, and stdout of a `sw1.` stop: received
+- [ ] the **end** of a Ctrl-C run's stdout. Capture it without `tee` (Ctrl-C
+  kills `tee` too): `rj > ctrlc.log 2>&1`, press Ctrl-C, then
+  `tail -50 ctrlc.log`. Say whether LS-DYNA showed the sense-switch prompt,
+  or exited straight away.
 
 ## 10. Decisions needed (open items §8.2–8.5)
 

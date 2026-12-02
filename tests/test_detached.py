@@ -327,6 +327,19 @@ class Units(unittest.TestCase):
         self.assertEqual(c(0, 'nothing', False, False), 'unknown')
         self.assertEqual(c(0, ' N o r m a l    t e r m i n a t i o n', False, True), 'killed')
 
+    def test_classify_real_logs(self):
+        art = os.path.join(helpers.HERE, 'artifacts', 'r14_2')
+
+        def tail(name):
+            return supervisor.read_tail(os.path.join(art, name))
+        c = supervisor.classify
+        # stopped with a hand-written `echo sw1. > d3kil`: no spark request
+        self.assertEqual(c(0, tail('stdout_sw1_stop.log'), False, False), 'stopped')
+        self.assertEqual(c(0, tail('d3hsp.tail'), False, False), 'normal')
+        # Ctrl-C under rj: output just stops
+        self.assertEqual(c(0, tail('stdout_ctrlc.log'), False, False), 'unknown')
+        self.assertEqual(c(130, tail('stdout_ctrlc.log'), False, False), 'error')
+
     def test_liveness(self):
         now = time.time()
         other = {'host': 'not-' + jobstate.short_host(), 'heartbeat': now - 10}

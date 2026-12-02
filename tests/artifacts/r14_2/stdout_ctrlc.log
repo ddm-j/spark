@@ -1,0 +1,342 @@
+ License option :  Check local and network licenses
+
+
+ ***************************************************************
+ *            ANSYS LEGAL NOTICES                              *
+ ***************************************************************
+ *                                                             *
+ * Copyright 1971-2025 ANSYS, Inc.  All rights reserved.       *
+ * Unauthorized use, distribution or duplication is            *
+ * prohibited.                                                 *
+ *                                                             *
+ * Ansys is a registered trademark of ANSYS, Inc. or its       *
+ * subsidiaries in the United States or other countries.       *
+ * See the ANSYS, Inc. online documentation or the ANSYS, Inc. *
+ * documentation CD or online help for the complete Legal      *
+ * Notice.                                                     *
+ *                                                             *
+ ***************************************************************
+ *                                                             *
+ * THIS ANSYS SOFTWARE PRODUCT AND PROGRAM DOCUMENTATION       *
+ * INCLUDE TRADE SECRETS AND CONFIDENTIAL AND PROPRIETARY      *
+ * PRODUCTS OF ANSYS, INC., ITS SUBSIDIARIES, OR LICENSORS.    *
+ * The software products and documentation are furnished by    *
+ * ANSYS, Inc. or its subsidiaries under a software license    *
+ * agreement that contains provisions concerning               *
+ * non-disclosure, copying, length and nature of use,          *
+ * compliance with exporting laws, warranties, disclaimers,    *
+ * limitations of liability, and remedies, and other           *
+ * provisions.  The software products and documentation may be *
+ * used, disclosed, transferred, or copied only in accordance  *
+ * with the terms and conditions of that software license      *
+ * agreement.                                                  *
+ *                                                             *
+ * ANSYS, Inc. is a UL registered                              *
+ * ISO 9001:2015 company.                                      *
+ *                                                             *
+ ***************************************************************
+ *                                                             *
+ * This product is subject to U.S. laws governing export and   *
+ * re-export.                                                  *
+ *                                                             *
+ * For U.S. Government users, except as specifically granted   *
+ * by the ANSYS, Inc. software license agreement, the use,     *
+ * duplication, or disclosure by the United States Government  *
+ * is subject to restrictions stated in the ANSYS, Inc.        *
+ * software license agreement and FAR 12.212 (for non-DOD      *
+ * licenses).                                                  *
+ *                                                             *
+ ***************************************************************
+
+      Date: 12/02/2026      Time: 14:52:30  
+      ___________________________________________________ 
+     |                                                   |
+     |  LS-DYNA, A Program for Nonlinear Dynamic         |
+     |  Analysis of Structures in Three Dimensions       |
+     |  Date    : 05/28/2025    Time: 13:58:38           |
+     |  Version : mpp s R14                              |
+     |  Revision: R14.2-53-g05f4004db4                   |
+     |  AnLicVer: 2025 R2 (20250506+dl-73-g4dde854)      |
+     |                                                   |
+     |  Features enabled in this version:                |
+     |    Distributed Memory Parallel                    |
+     |    FFTW (multi-dimensional FFTW Library)          |
+     |    ANSYSLIC enabled                               |
+     |                                                   |
+     |  Licensed to: [company]                           |
+     |  Issued by  : [redacted]               |
+     |                                                   |
+     |  Platform   : Intel-MPI 2018 Xeon64               |
+     |  OS Level   : Linux CentOS 7.9 uom                |
+     |  Compiler   : Intel Fortran Compiler 19.0 AVX512  |
+     |  Hostname   : n005                                |
+     |  Precision  : Single precision (I4R4)             |
+     |                                                   |
+     |  Unauthorized use infringes Ansys Inc. copyrights |
+     |___________________________________________________|
+
+
+ Command line options: plabels=yes 
+                       i=[input file]
+                       memory=500M 
+                       memory2=500M
+
+ Input file: [input file]                      
+
+ The native file format       : 32-bit small endian
+ Memory size from command line:   500000000,            0
+ Memory size from command line:   500000000,    500000000
+
+ Memory for the head node
+ Memory installed (MB)        :       192641
+ Memory available (MB)        :       187798
+
+ on UNIX computers note the following change:
+
+ ctrl-c interrupts ls-dyna and prompts for a sense  switch.
+ type the desired sense switch: sw1., sw2., etc. to continue
+ the execution.  ls-dyna will respond as explained in the users manual
+
+    type                      response
+   -----   ------------------------------------------------------------
+   quit    ls-dyna terminates.
+   stop    ls-dyna terminates.
+   sw1.    a restart file is written and ls-dyna terminates.
+   sw2.    ls-dyna responds with time and cycle numbers.    
+   sw3.    a restart file is written and ls-dyna continues calculations.
+   sw4.    a plot state is written and ls-dyna continues calculations.
+   sw5.    ls-dyna enters interactive graphics phase.
+   swa.    ls-dyna flushes all output i/o buffers.
+   swb.    a dynain is written and ls-dyna continues calculations.
+   swc.    a restart and dynain are written and ls-dyna continues calculations.
+   swd.    a restart and dynain are written and ls-dyna terminates.
+   swe.    stop dynamic relaxation just as though convergence
+   endtime=time change the termination time
+   lpri    toggle implicit lin. alg. solver output on/off.
+   nlpr    toggle implicit nonlinear solver output on/off.
+   iter    toggle implicit output to d3iter database on/off.
+   prof    output timing data to prof.out and continue.
+   conv    force implicit nonlinear convergence for current time step.
+   ttrm    terminate implicit time step, reduce time step, retry time step.
+   rtrm    terminate implicit at end of current time step.
+
+
+ ********  notice  ********  notice  ********  notice  ********
+ *                                                            *
+ * This is the LS-DYNA Finite Element code.                   *
+ *                                                            *
+ * Neither LST nor the authors assume any responsibility for  *
+ * the validity, accuracy, or applicability of any results    *
+ * obtained from this system. Users must verify their own     *
+ * results.                                                   *
+ *                                                            *
+ * LST endeavors to make the LS-DYNA code as complete,        *
+ * accurate and easy to use as possible.                      *
+ * Suggestions and comments are welcomed.  Please report any  *
+ * errors encountered in either the documentation or results  *
+ * immediately to LST through your site focus.                *
+ *                                                            *
+ * Copyright (C) 1990-2021                                    *
+ * by Livermore Software Technology, LLC                      *
+ * All rights reserved                                        *
+ *                                                            *
+ ********  notice  ********  notice  ********  notice  ********
+
+ Beginning of keyword reader                                   12/02/26 14:52:32
+
+                                                               12/02/26 14:52:34
+ Open include file: [input file]
+
+                                                               12/02/26 14:52:34
+ [ENTIRE INCLUDE FILE SECTION REDACTED]
+  
+
+ Memory required to process keyword     :   27886548  
+ Additional dynamic memory required     :  156783433  
+
+
+ MPP execution with      64 procs
+
+ Initial reading of file                                       12/02/26 14:52:56
+ 
+ *** Warning 50134 (MPP+134)
+     Tracked node also belongs to reference segments
+     connectivity. This should not cause numerical problems.
+       tied interface #           = 5
+       tracked node #             = 1
+       segment #                  = 283
+       segment nodes:
+      2930 1 16 2935
+ Summary of warning messages for interface # = 5
+   number of warning messages                = 2591
+
+ *** Solid element cost is based on Xeon 64 hardware
+ *** Shell element cost is based on Xeon 64 hardware
+
+ Performing Decomposition -- Phase 1                           12/02/26 14:53:20
+
+ Performing Recursive Coordinate Bisection (RCB)
+
+ Memory required for decomposition      :   40206947  
+ Additional dynamic memory required     :  279643071  
+
+
+ Performing Decomposition -- Phase 2                           12/02/26 14:53:23
+
+ *** LSTC_REDUCE is ON
+
+ Performing Decomposition -- Phase 3                           12/02/26 14:53:29
+
+ input of data is completed
+
+ initial kinetic energy = 0.53911296E+09
+
+ The LS-DYNA time step size should not exceed     3.887E-07
+ to avoid contact instabilities.  If the step size is
+ bigger then scale the penalty of the offending surface.
+
+ The following binary output files are being created,
+ and contain data equivalent to the indicated ascii output files
+   binout0000: (on processor       0)
+    matsum                                  
+   binout0047: (on processor      47)
+    nodout                                  
+
+ Memory required to begin solution (memory=     41M memory2=   2292K)
+          Minimum   2291K on processor     0
+          Maximum   2292K on processor    62
+          Average   2291K
+
+ Additional dynamically allocated memory
+          Minimum     14M on processor    45
+          Maximum     28M on processor     0
+          Average     17M
+
+ Total allocated memory
+          Minimum     17M on processor    45
+          Maximum     30M on processor     0
+          Average     19M
+
+ initialization completed
+ Initial penetration for SI          1   0.00000 (tol=   0.00303)
+Initial penetration for SI          6   0.00000
+ Initial penetration for SI          7   0.00001 (tol=   0.00303)
+       1 t 0.0000E+00 dt 1.18E-07 flush i/o buffers            12/02/26 14:53:29
+       1 t 0.0000E+00 dt 1.18E-07 write d3plot file            12/02/26 14:53:29
+ cpu time per zone cycle............         8 nanoseconds
+ average cpu time per zone cycle....        29 nanoseconds
+ average clock time per zone cycle..        74 nanoseconds
+
+ estimated total cpu time          =     35608 sec (       9 hrs 53 mins)
+ estimated cpu time to complete    =     35566 sec (       9 hrs 52 mins)
+ estimated total clock time        =     90762 sec (      25 hrs 12 mins)
+ estimated clock time to complete  =     90701 sec (      25 hrs 11 mins)
+ termination time                  = 6.500E-02
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263590 at int. point 1
+       2.0022E-01 > failure crit 2.0000E-01 at time 8.3653E-05
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1263589 at int. point 1
+      -2.0014E-01 > failure crit -2.0000E-01 at time 8.5191E-05
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263591 at int. point 1
+       2.0024E-01 > failure crit 2.0000E-01 at time 1.1797E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1259172 at int. point 1
+       2.0005E-01 > failure crit 2.0000E-01 at time 1.2873E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259171 at int. point 1
+       2.0028E-01 > failure crit 2.0000E-01 at time 1.3915E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263588 at int. point 1
+       2.0014E-01 > failure crit 2.0000E-01 at time 1.4849E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263684 at int. point 1
+       2.0028E-01 > failure crit 2.0000E-01 at time 1.5784E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263683 at int. point 1
+       2.0027E-01 > failure crit 2.0000E-01 at time 1.6459E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1259173 at int. point 1
+       2.0055E-01 > failure crit 2.0000E-01 at time 1.8198E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1254754 at int. point 1
+       2.0017E-01 > failure crit 2.0000E-01 at time 1.8387E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259170 at int. point 1
+       2.0014E-01 > failure crit 2.0000E-01 at time 1.8482E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1254753 at int. point 1
+       2.0004E-01 > failure crit 2.0000E-01 at time 1.9026E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263685 at int. point 1
+       2.0023E-01 > failure crit 2.0000E-01 at time 1.9476E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1259266 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 2.1404E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263682 at int. point 1
+       2.0021E-01 > failure crit 2.0000E-01 at time 2.2434E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263592 at int. point 1
+       2.0000E-01 > failure crit 2.0000E-01 at time 2.2990E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263587 at int. point 1
+       2.0001E-01 > failure crit 2.0000E-01 at time 2.3025E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259265 at int. point 1
+       2.0024E-01 > failure crit 2.0000E-01 at time 2.3167E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1250336 at int. point 1
+       2.0036E-01 > failure crit 2.0000E-01 at time 2.4114E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263777 at int. point 1
+       2.0008E-01 > failure crit 2.0000E-01 at time 2.4197E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1254755 at int. point 1
+       2.0015E-01 > failure crit 2.0000E-01 at time 2.4268E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1250335 at int. point 1
+       2.0007E-01 > failure crit 2.0000E-01 at time 2.4753E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1254752 at int. point 1
+       2.0050E-01 > failure crit 2.0000E-01 at time 2.5060E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263778 at int. point 1
+       2.0010E-01 > failure crit 2.0000E-01 at time 2.6185E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1254848 at int. point 1
+       2.0017E-01 > failure crit 2.0000E-01 at time 2.7036E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     volumetric strain of element 1259267 at int. point 1
+      -2.0012E-01 > failure crit -2.0000E-01 at time 2.7462E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1259264 at int. point 1
+      -2.0050E-01 > failure crit -2.0000E-01 at time 2.8764E-04

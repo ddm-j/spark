@@ -33,6 +33,9 @@ STOP_CONTENT = 'sw1.'
 STATUS_CONTENT = 'file'
 _NORMAL_RE = re.compile(r'N\s*o\s*r\s*m\s*a\s*l\s+t\s*e\s*r\s*m\s*i\s*n\s*a\s*t\s*i\s*o\s*n')
 _ERROR_RE = re.compile(r'E\s*r\s*r\s*o\s*r\s+t\s*e\s*r\s*m\s*i\s*n\s*a\s*t\s*i\s*o\s*n')
+# printed by LS-DYNA when it ends on a d3kil stop, whoever wrote it (spark,
+# or a user's `echo sw1. > d3kil`); swd. also writes a restart and stops
+_SENSE_STOP_RE = re.compile(r'termination due to sense switch:\s*sw[1d]\.')
 KILL_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGKILL)
 
 
@@ -80,7 +83,9 @@ def classify(exit_code, log_tail, stop_requested, kill_requested):
     if _ERROR_RE.search(log_tail) or exit_code != 0:
         return ERROR
     if _NORMAL_RE.search(log_tail):
-        return STOPPED if stop_requested else NORMAL
+        if stop_requested or _SENSE_STOP_RE.search(log_tail):
+            return STOPPED
+        return NORMAL
     return UNKNOWN
 
 

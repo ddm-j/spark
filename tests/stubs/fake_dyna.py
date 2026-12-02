@@ -10,10 +10,12 @@ Behaviour:
   * writes kill_by_pid in the real R14 format (one line per host:
     ssh -x HOST 'kill -9 PID PID ...') and a minimal d3hsp whose banner and
     termination-time lines copy the real layout (tests/artifacts/)
-  * prints SPARK_STUB_DYNA_STEPS cycle lines, SPARK_STUB_DYNA_PACE seconds apart
+  * prints SPARK_STUB_DYNA_STEPS cycle lines, SPARK_STUB_DYNA_PACE seconds apart,
+    in the real R14 stdout layout (banner, estimates, termination time, cycle
+    lines, sense-switch messages, a normal ending printed twice)
   * before each cycle, honours d3kil:
-      sw1.  -> write d3dump01, print normal termination, delete d3kil, exit 0
-      file  -> write status.out, delete d3kil, keep running
+      sw1.  -> write d3dump01, print the sense-switch stop, delete d3kil, exit 0
+      file  -> write status.out (estimates, real layout), delete d3kil, keep running
   * SIGINT -> exit 130 (like mpirun losing its ranks); SIGTERM -> exit 143
   * SPARK_STUB_DYNA_D3KIL_EVERY=N: look at d3kil only every N cycles
     (real LS-DYNA: every 100 cycles); SPARK_STUB_DYNA_IGNORE_D3KIL=1: never;
@@ -79,18 +81,29 @@ def main(argv):
     with open('d3hsp', 'w') as fh:
         fh.write(' (synthetic d3hsp written by spark fake_dyna)\n')
         fh.write('     |  Version : mpp s R14                              |\n')
-        fh.write('     |  Hostname   : %-35s|\n' % hosts[0])
+        fh.write('     |  Hostname   : %-36s|\n' % hosts[0])
         fh.write('     |  Precision  : Single precision (I4R4)             |\n')
         fh.write('    termination time...............................    %.4E\n' % t_term)
         fh.write('    termination time for dynamic relaxation........    0.0000E+00\n')
 
-    out(' (synthetic fake LS-DYNA output - not a real log)')
-    out(' Date: 12/02/2026      Time: 20:14:00')
-    out(' Executing with ANSYS license')
+    nprocs = 32 * len(hosts)
+    out(' License option :  Check local and network licenses')
+    out(' (synthetic fake LS-DYNA output; layout copied from tests/artifacts/r14_2)')
+    out('     |  Version : mpp s R14                              |')
+    out('     |  Hostname   : %-36s|' % hosts[0])
+    out('     |  Precision  : Single precision (I4R4)             |')
     out(' Command line options: %s' % ' '.join(argv))
-    out(' ')
-    out('     cycle      time         dt')
+    out(' MPP execution with %7d procs' % nprocs)
+    out(' input of data is completed')
+    out(' initialization completed')
+    dt = t_term / max(steps, 1) / 100
+    cycle_line(1, 0.0, dt, 'flush i/o buffers')
+    cycle_line(1, 0.0, dt, 'write d3plot file')
+    for line in estimates(steps * pace):
+        out(line)
+    out(' termination time                  = %.3E' % t_term)
 
+    cycle = 1
     try:
         for k in range(steps):
             if k % every == 0 and not ignore_d3kil and os.path.exists('d3kil'):
@@ -101,24 +114,64 @@ def main(argv):
                 if req.startswith('sw1'):
                     with open('d3dump01', 'w') as fh:
                         fh.write('fake restart dump\n')
-                    out(' *** termination time reached: sw1. received')
-                    out(' N o r m a l    t e r m i n a t i o n')
+                    t = k * t_term / max(steps, 1)
+                    out('')
+                    out(' *** Sense switch: sw1. detected in kill file')
+                    out(' ')
+                    out(' *** termination due to sense switch: sw1. ***')
+                    cycle_line(cycle, t, dt, 'write d3dump01 file')
+                    cycle_line(cycle, t, dt, 'flush i/o buffers')
+                    cycle_line(cycle, t, dt, 'write d3plot file')
+                    finish(t, cycle, nprocs)
                     return 0
                 if req.startswith('file'):
                     with open('status.out', 'w') as fh:
-                        fh.write(' cycle %d time %.4E\n' % (k, k * t_term / steps))
+                        fh.write('\n'.join(estimates((steps - k) * pace)) + '\n')
+            cycle = (k + 1) * 100
             t = (k + 1) * t_term / max(steps, 1)
-            out('%10d t %.4E dt %.2E write d3plot file   12/02/26 20:14:%02d'
-                % ((k + 1) * 100, t, 1.0e-6, k % 60))
+            cycle_line(cycle, t, dt, 'write d3plot file')
             time.sleep(pace)
     except KeyboardInterrupt:
         out(' *** interrupted (SIGINT)')
         log('fake_dyna sigint')
         return 130
 
-    out(' ')
-    out(' N o r m a l    t e r m i n a t i o n')
+    finish(t_term, cycle, nprocs)
     return int(os.environ.get('SPARK_STUB_DYNA_EXIT', '0'))
+
+
+def stamp():
+    return time.strftime('%m/%d/%y %H:%M:%S')
+
+
+def cycle_line(cycle, t, dt, event):
+    # real: "   16501 t 1.9536E-03 dt 1.18E-07 write d3dump01 file          12/02/26 14:52:03"
+    out('%8d t %.4E dt %.2E %-29s%s' % (cycle, t, dt, event, stamp()))
+
+
+def estimates(seconds):
+    secs = int(seconds) + 1
+    hm = '(%8d hrs %2d mins)' % (secs // 3600, secs % 3600 // 60)
+    return [' cpu time per zone cycle............         8 nanoseconds',
+            ' average cpu time per zone cycle....        29 nanoseconds',
+            ' average clock time per zone cycle..        74 nanoseconds',
+            '',
+            ' estimated total cpu time          = %9d sec %s' % (secs, hm),
+            ' estimated cpu time to complete    = %9d sec %s' % (secs, hm),
+            ' estimated total clock time        = %9d sec %s' % (secs, hm),
+            ' estimated clock time to complete  = %9d sec %s' % (secs, hm)]
+
+
+def finish(t, cycle, nprocs):
+    """Normal ending: LS-DYNA prints the termination line twice."""
+    out('')
+    out(' N o r m a l    t e r m i n a t i o n                          %s' % stamp())
+    out('')
+    out(' Problem time       = %14.4E' % t)
+    out(' Problem cycle      = %9d' % cycle)
+    out(' Parallel execution with %6d MPP proc' % nprocs)
+    out('')
+    out(' N o r m a l    t e r m i n a t i o n                          %s' % stamp())
 
 
 if __name__ == '__main__':
