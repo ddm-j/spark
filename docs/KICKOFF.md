@@ -173,7 +173,8 @@ Key rules:
 - **Keys:**
   - `s`: graceful stop (`sw1.`) with confirmation. Show "pending" until LS-DYNA deletes `d3kil`; it checks the file every 100 cycles.
   - `K`: force kill, with confirmation.
-  - `q` and Ctrl-C: detach from the TUI. **This changes the old runjob habit, where Ctrl-C killed the job — confirm with Brandon before finalizing.**
+  - `q` and Ctrl-C: detach from the TUI; the job keeps running. **Confirmed with Brandon.**
+  - The key bar at the bottom always shows `q quit · s stop (sw1.) · K kill`. `s` and `K` each open a popup; `y` confirms, and any other key cancels.
   - Tab or 1/2/3: switch tabs.
 
 ### 5.3 Progress data sources
