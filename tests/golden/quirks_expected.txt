@@ -70,11 +70,17 @@ yn_restart_y	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,
 yn_infmak_restart	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 -ppn 32 -np 64 /home/dmalechuk/LSTC/MPP/ls-dyna_mpp_s_R14_2_0_x64_centos79_ifort190_avx512_intelmpi-2018 plabels=yes i=/tmp/spark-golden/run/dyn.k l=infmak r=d3dump01 memory=500M memory2=500M
 yn_value_next_line	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 -ppn 32 -np 64 /home/dmalechuk/LSTC/MPP/ls-dyna_mpp_s_R14_2_0_x64_centos79_ifort190_avx512_intelmpi-2018 plabels=yes i=/tmp/spark-golden/run/dyn.k l=infmak memory=500M memory2=500M
 yn_value_eats_next	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 -ppn 32 -np 64 /home/dmalechuk/LSTC/MPP/ls-dyna_mpp_s_R14_2_0_x64_centos79_ifort190_avx512_intelmpi-2018 plabels=yes i=/tmp/spark-golden/run/dyn.k memory=500M memory2=500M
-yn_no_space	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 -ppn 32 -np 64 /home/dmalechuk/LSTC/MPP/ls-dyna_mpp_s_R14_2_0_x64_centos79_ifort190_avx512_intelmpi-2018 plabels=yes i=/tmp/spark-golden/run/dyn.k memory=500M memory2=500M
+ub_yn_no_space	UNDEFINED	uninitialized Fortran variable
 yn_quoted	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 -ppn 32 -np 64 /home/dmalechuk/LSTC/MPP/ls-dyna_mpp_s_R14_2_0_x64_centos79_ifort190_avx512_intelmpi-2018 plabels=yes i=/tmp/spark-golden/run/dyn.k r=d3dump01 memory=500M memory2=500M
 yn_comment_has_y	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 -ppn 32 -np 64 /home/dmalechuk/LSTC/MPP/ls-dyna_mpp_s_R14_2_0_x64_centos79_ifort190_avx512_intelmpi-2018 plabels=yes i=/tmp/spark-golden/run/dyn.k memory=500M memory2=500M
 ub_yn_missing	UNDEFINED	uninitialized Fortran variable
 blank_lines_everywhere	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 -ppn 32 -np 64 /home/dmalechuk/LSTC/MPP/ls-dyna_mpp_s_R14_2_0_x64_centos79_ifort190_avx512_intelmpi-2018 plabels=yes i=/tmp/spark-golden/run/dyn.k memory=500M memory2=500M
 leading_comma_line	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 -ppn 32 -np 64 /home/dmalechuk/LSTC/MPP/ls-dyna_mpp_s_R14_2_0_x64_centos79_ifort190_avx512_intelmpi-2018 plabels=yes i=/tmp/spark-golden/run/dyn.k memory=500M memory2=500M
+eol_then_comma_is_separator	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 -ppn 32 -np 64 /home/dmalechuk/LSTC/MPP/ls-dyna_mpp_s_R14_2_0_x64_centos79_ifort190_avx512_intelmpi-2018 plabels=yes i=/tmp/spark-golden/run/dyn.k memory=800M memory2=800M
+eol_then_slash_keeps_value	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 -ppn 32 -np 64 /home/dmalechuk/LSTC/MPP/ls-dyna_mpp_s_R14_2_0_x64_centos79_ifort190_avx512_intelmpi-2018 plabels=yes i=/tmp/spark-golden/run/dyn.k memory=300M memory2=300M
+quote_then_char_ends_parse	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 -ppn 32 -np 64 /home/dmalechuk/LSTC/MPP/ls-dyna_mpp_s_R14_2_0_x64_centos79_ifort190_avx512_intelmpi-2018 plabels=yes i=/tmp/spark-golden/run/dyn.k memory=500M memory2=500M
+quote_string_spans_lines	APPFILE	mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 -ppn 32 -np 64 /home/dmalechuk/LSTC/MPP/ls-dyna_mpp_s_R14_2_0_x64_centos79_ifort190_avx512_intelmpi-2018 plabels=yes i=/tmp/spark-golden/run/dyn.k r=d3dump01 memory=500M memory2=500M
+quote_string_runs_to_eof	CRASH	End of record
+ub_semicolon_value	UNDEFINED	uninitialized Fortran variable
 ub_only_comments	UNDEFINED	uninitialized Fortran variable
 ub_empty_file	UNDEFINED	uninitialized Fortran variable

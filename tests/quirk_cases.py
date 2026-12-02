@@ -152,7 +152,7 @@ def cases():
     add('yn_infmak_restart', make(replace={'infmak:': 'infmak: Y', 'restart:': 'restart: Y'}))
     add('yn_value_next_line', make(replace={'infmak:': ['infmak:', 'Y']}))
     add('yn_value_eats_next', make(replace={'infmak:': ['infmak:', 'restart: Y']}))
-    add('yn_no_space', make(replace={'cleand:': 'cleand:Y'}))
+    add('ub_yn_no_space', make(replace={'cleand:': 'cleand:Y'}))
     add('yn_quoted', make(replace={'restart:': "restart: 'N Y'"}))
     add('yn_comment_has_y', make(replace={'restart:': 'restart: N ! Yes later'}))
     add('ub_yn_missing', make(drop=['infmak:', 'restart:', 'cleand:']))
@@ -160,6 +160,13 @@ def cases():
     # --- other -----------------------------------------------------------
     add('blank_lines_everywhere', make(eol='\n\n'))
     add('leading_comma_line', make(before=[', stray']))
+    # gfortran list-directed details found by tests/tools/fuzz_compat.py
+    add('eol_then_comma_is_separator', make(replace={'memory:': ['memory:', ', 800']}))
+    add('eol_then_slash_keeps_value', make(replace={'memory:': ['memory: 300', 'memory:', '/ 900']}))
+    add('quote_then_char_ends_parse', make(after=["'memory:'500", 'memory: 999']))
+    add('quote_string_spans_lines', make(replace={'restart:': ["restart: 'N", "Y'"]}))
+    add('quote_string_runs_to_eof', make(after=["'", 'memory:', '']))
+    add('ub_semicolon_value', make(replace={'memory:': 'memory: 500;600'}))
     add('ub_only_comments', '! nothing here\n')
     add('ub_empty_file', '')
     return c
