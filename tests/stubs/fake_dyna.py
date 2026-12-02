@@ -1,0 +1,112 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""Fake MPP LS-DYNA for spark tests (started by the stub `mpirun`).
+
+The output it prints is SYNTHETIC. It only approximates the shape of real
+LS-DYNA stdout and must be replaced by replays of real captured logs before
+the Phase 3 parsers are finalized (KICKOFF.md section 8, item 1).
+
+Behaviour:
+  * writes kill_by_pid (one "ssh -x HOST kill -9 PID" line per host) and a
+    minimal d3hsp containing a *CONTROL_TERMINATION echo
+  * prints SPARK_STUB_DYNA_STEPS cycle lines, SPARK_STUB_DYNA_PACE seconds apart
+  * before each cycle, honours d3kil:
+      sw1.  -> write d3dump01, print normal termination, delete d3kil, exit 0
+      file  -> write status.out, delete d3kil, keep running
+  * SIGINT -> exit 130 (like mpirun losing its ranks); SIGTERM -> exit 143
+  * otherwise ends with a normal-termination line and exits with
+    SPARK_STUB_DYNA_EXIT (default 0)
+
+Works under Python 2.7 and 3.x.
+"""
+from __future__ import absolute_import, division, print_function
+
+import os
+import signal
+import sys
+import time
+
+
+def log(msg):
+    path = os.environ.get('SPARK_STUB_LOG')
+    if path:
+        with open(path, 'a') as fh:
+            fh.write(msg + '\n')
+
+
+def hosts_from_argv(argv):
+    for i, arg in enumerate(argv):
+        if arg == '-hosts' and i + 1 < len(argv):
+            return argv[i + 1].split(',')
+    return ['n005']
+
+
+def out(line):
+    sys.stdout.write(line + '\n')
+    sys.stdout.flush()
+
+
+def on_term(signum, frame):
+    out(' *** termination signal %d received' % signum)
+    sys.exit(128 + signum)
+
+
+def main(argv):
+    steps = int(os.environ.get('SPARK_STUB_DYNA_STEPS', '5'))
+    pace = float(os.environ.get('SPARK_STUB_DYNA_PACE', '0.05'))
+    t_term = 1.0
+    pid = os.getpid()
+    hosts = hosts_from_argv(argv)
+
+    signal.signal(signal.SIGTERM, on_term)
+    log('fake_dyna start pid=%d' % pid)
+
+    with open('kill_by_pid', 'w') as fh:
+        for host in hosts:
+            fh.write('ssh -x %s kill -9 %d\n' % (host, pid))
+
+    with open('d3hsp', 'w') as fh:
+        fh.write(' (synthetic d3hsp written by spark fake_dyna)\n')
+        fh.write(' *CONTROL_TERMINATION\n')
+        fh.write('     termination time. . . . . . . . . . . . . . . . . .  %.4E\n'
+                 % t_term)
+
+    out(' (synthetic fake LS-DYNA output - not a real log)')
+    out(' Date: 12/02/2026      Time: 20:14:00')
+    out(' Executing with ANSYS license')
+    out(' Command line options: %s' % ' '.join(argv))
+    out(' ')
+    out('     cycle      time         dt')
+
+    try:
+        for k in range(steps):
+            if os.path.exists('d3kil'):
+                with open('d3kil') as fh:
+                    req = fh.read().strip()
+                os.remove('d3kil')
+                log('fake_dyna d3kil %s' % req)
+                if req.startswith('sw1'):
+                    with open('d3dump01', 'w') as fh:
+                        fh.write('fake restart dump\n')
+                    out(' *** termination time reached: sw1. received')
+                    out(' N o r m a l    t e r m i n a t i o n')
+                    return 0
+                if req.startswith('file'):
+                    with open('status.out', 'w') as fh:
+                        fh.write(' cycle %d time %.4E\n' % (k, k * t_term / steps))
+            t = (k + 1) * t_term / max(steps, 1)
+            out('%10d t %.4E dt %.2E write d3plot file   12/02/26 20:14:%02d'
+                % ((k + 1) * 100, t, 1.0e-6, k % 60))
+            time.sleep(pace)
+    except KeyboardInterrupt:
+        out(' *** interrupted (SIGINT)')
+        log('fake_dyna sigint')
+        return 130
+
+    out(' ')
+    out(' N o r m a l    t e r m i n a t i o n')
+    return int(os.environ.get('SPARK_STUB_DYNA_EXIT', '0'))
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

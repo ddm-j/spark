@@ -1,0 +1,4 @@
+#!/bin/bash
+# Stub `lstc_qkill`: logs its argv to $SPARK_STUB_LOG.
+if [ -n "$SPARK_STUB_LOG" ]; then echo "lstc_qkill $*" >> "$SPARK_STUB_LOG"; fi
+exit 0

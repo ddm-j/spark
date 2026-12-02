@@ -1,0 +1,29 @@
+#!/bin/bash
+# Stub `mpirun` for spark tests.
+#
+# Logs "mpirun ARGS..." to $SPARK_STUB_LOG, then:
+#   SPARK_STUB_MPIRUN_MODE=quick : write a fixed kill_by_pid
+#                                  ($SPARK_STUB_KILL_LINE, default
+#                                  "ssh -x n005 kill -9 12345") and exit
+#                                  with $SPARK_STUB_MPIRUN_EXIT (default 0)
+#   otherwise (default "dyna")    : exec the fake LS-DYNA (fake_dyna.py) with
+#                                  the same arguments, using
+#                                  $SPARK_STUB_PYTHON (default "python")
+
+if [ -n "$SPARK_STUB_LOG" ]; then echo "mpirun $*" >> "$SPARK_STUB_LOG"; fi
+
+here="$(cd "$(dirname "$0")" && pwd)"
+
+case "${SPARK_STUB_MPIRUN_MODE:-dyna}" in
+    quick)
+        if [ "${SPARK_STUB_KILL_LINE-unset}" = "unset" ]; then
+            echo "ssh -x n005 kill -9 12345" > kill_by_pid
+        elif [ "$SPARK_STUB_KILL_LINE" != "none" ]; then
+            printf '%s\n' "$SPARK_STUB_KILL_LINE" > kill_by_pid
+        fi
+        exit "${SPARK_STUB_MPIRUN_EXIT:-0}"
+        ;;
+    *)
+        exec "${SPARK_STUB_PYTHON:-python}" "$here/fake_dyna.py" "$@"
+        ;;
+esac

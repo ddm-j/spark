@@ -1,0 +1,3 @@
+#!/bin/bash
+# Stub `clear` (runjob v2.08 calls it); does nothing so captured output stays clean.
+exit 0
