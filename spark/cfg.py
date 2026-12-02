@@ -21,7 +21,11 @@ import os
 import re
 
 from . import sitecfg
+from ._compat import show
 from .errors import ConfigError, LegacyCrash, LegacyStop, LegacyUndefined
+from .fortran import (VALUE as _VALUE, Ambiguous as _Ambiguous,
+                      EndOfFile as _EndOfFile, FortranFile as _FortranFile,
+                      ReadError as _ReadError, records as _records, INT_MAX as _INT_MAX)
 
 FIELDS = ('nodes', 'version', 'memory', 'infmak', 'restart', 'cleand')
 FLAG_FIELDS = ('infmak', 'restart', 'cleand')
@@ -87,155 +91,6 @@ def read_cfg_text(path):
 # ---------------------------------------------------------------------------
 # Legacy (runjob v2.08) emulation
 # ---------------------------------------------------------------------------
-
-class _EndOfFile(Exception):
-    pass
-
-
-class _ReadError(Exception):
-    pass
-
-
-class _Ambiguous(Exception):
-    """Input whose meaning depends on the Fortran compiler/runtime version
-    (e.g. ';', an error with gfortran >= 9, a separator with older ones)."""
-
-
-_NULL = 'null'
-_SLASH = 'slash'
-_VALUE = 'value'
-_INT_MIN, _INT_MAX = -2 ** 31, 2 ** 31 - 1
-_LIST_SEPARATORS = ' \t,/'
-
-
-def _records(text):
-    """Split text into Fortran records the way gfortran reads them on Linux
-    (a trailing CR before LF is dropped)."""
-    if not text:
-        return []
-    recs = text.split('\n')
-    if text.endswith('\n'):
-        recs.pop()
-    return [r[:-1] if r.endswith('\r') else r for r in recs]
-
-
-class _FortranFile(object):
-    """Just enough of a gfortran sequential formatted unit for runjob.f."""
-
-    def __init__(self, records):
-        self.records = records
-        self.pos = 0                       # index of the next record
-
-    def backspace(self):
-        if self.pos > 0:
-            self.pos -= 1
-
-    def read_a(self, width):
-        """read(u,'(Aw)') -> blank-padded first `width` chars of a record."""
-        if self.pos >= len(self.records):
-            raise _EndOfFile()
-        rec = self.records[self.pos]
-        self.pos += 1
-        return rec[:width].ljust(width)
-
-    def skip_nonadvancing(self, width):
-        """read(u,'(Aw)',advance='no'): returns the column reached."""
-        if self.pos >= len(self.records):
-            raise _EndOfFile()
-        if len(self.records[self.pos]) < width:
-            raise _ReadError('End of record')
-        return width
-
-    def list_item(self, col=0, integer=False):
-        """One list-directed item (gfortran rules), starting at column `col`
-        of the current record.  Returns (kind, value, record_index); the unit
-        is left at the record after the one the item ended in."""
-        i = self.pos
-        crossed = False          # did the search pass an end of record?
-        while True:
-            if i >= len(self.records):
-                raise _EndOfFile()
-            rec = self.records[i]
-            while col < len(rec) and rec[col] in ' \t':
-                col += 1
-            if col < len(rec):
-                if crossed and rec[col] == ',':
-                    # After an end of record gfortran's finish_separator()
-                    # eats one comma as a separator, not as a null value.
-                    col += 1
-                    while col < len(rec) and rec[col] in ' \t':
-                        col += 1
-                    if col >= len(rec):
-                        i += 1
-                        col = 0
-                        continue
-                break
-            crossed = True
-            i += 1
-            col = 0
-        self.pos = i + 1
-        ch = rec[col]
-        if ch == ';':
-            raise _Ambiguous()
-        if ch == ',':
-            return _NULL, None, i
-        if ch == '/':
-            return _SLASH, None, i
-        if ch in '\'"':
-            if integer:
-                raise _ReadError('Bad integer for item 1 in list input')
-            value, last = self._delimited(i, col)
-            self.pos = last + 1
-            return _VALUE, value, min(last, len(self.records) - 1)
-        end = col
-        while end < len(rec) and rec[end] not in _LIST_SEPARATORS:
-            end += 1
-        token = rec[col:end]
-        if ';' in token:
-            raise _Ambiguous()
-        m = re.match(r'(\d+)\*(.*)\Z', token)
-        if m:
-            if int(m.group(1)) == 0:
-                raise _ReadError('Zero repeat count in item 1 of list input')
-            token = m.group(2)
-            if token == '':
-                return _NULL, None, i
-        if integer:
-            if not re.match(r'[+-]?\d+\Z', token):
-                raise _ReadError('Bad integer for item 1 in list input')
-            value = int(token)
-            if not _INT_MIN <= value <= _INT_MAX:
-                raise _ReadError('Integer overflow while reading item 1')
-            return _VALUE, value, i
-        return _VALUE, token, i
-
-    def _delimited(self, i, col):
-        """Quoted string; may span records (record ends are dropped).
-        Returns (value, index of the record it ended in).  At end of file
-        gfortran keeps what it has and leaves the unit at end of file."""
-        quote = self.records[i][col]
-        col += 1
-        out = []
-        while True:
-            rec = self.records[i]
-            while col < len(rec):
-                ch = rec[col]
-                if ch == quote:
-                    if col + 1 < len(rec) and rec[col + 1] == quote:
-                        out.append(quote)
-                        col += 2
-                        continue
-                    # gfortran requires a value separator after the closing quote
-                    if col + 1 < len(rec) and rec[col + 1] not in _LIST_SEPARATORS:
-                        raise _ReadError('Bad character after delimited string')
-                    return ''.join(out), i
-                out.append(ch)
-                col += 1
-            i += 1
-            col = 0
-            if i >= len(self.records):
-                return ''.join(out), len(self.records) - 1
-
 
 # keyword -> (variable, width of the non-advancing A read, integer?)
 _LEGACY_VALUE_KEYWORDS = {
@@ -373,11 +228,11 @@ def _parse_nodes(value):
     for tok in tokens:
         m = re.match(r'^n?(\d+)(?:-n?(\d+))?$', tok, re.I)
         if not m:
-            raise ValueError('%r is not a node number' % tok)
+            raise ValueError('%s is not a node number' % show(tok))
         first = int(m.group(1))
         last = int(m.group(2)) if m.group(2) else first
         if last < first:
-            raise ValueError('bad node range %r' % tok)
+            raise ValueError('bad node range %s' % show(tok))
         for n in range(first, last + 1):
             if n not in sitecfg.NODES:
                 raise ValueError('node %d is not a compute node (valid: %d-%d)'
@@ -413,7 +268,7 @@ def _parse_flag(value):
         return True
     if v in _NO:
         return False
-    raise ValueError('expected Y or N, not %r' % value)
+    raise ValueError('expected Y or N, not %s' % show(value))
 
 
 _STRICT_PARSERS = {
@@ -435,14 +290,14 @@ def parse_strict(text, source='runjob.cfg'):
         line = raw.strip()
         if not line or line[0] in '!#*':
             continue
-        line = re.split(r'[!#]', line, 1)[0].strip()
+        line = re.split(r'[!#]', line, maxsplit=1)[0].strip()
         if ':' not in line:
-            raise ConfigError('%s line %d: expected "keyword: value", got %r'
-                              % (source, line_no, raw.strip()))
+            raise ConfigError('%s line %d: expected "keyword: value", got %s'
+                              % (source, line_no, show(raw.strip())))
         key, value = line.split(':', 1)
         key = key.strip().lower()
         if key not in _STRICT_PARSERS:
-            raise ConfigError('%s line %d: unknown keyword %r' % (source, line_no, key),
+            raise ConfigError('%s line %d: unknown keyword %s' % (source, line_no, show(key)),
                               hint='Valid keywords: %s' % ', '.join(FIELDS))
         if key in values:
             raise ConfigError('%s line %d: "%s" is already set on line %d'
@@ -486,8 +341,8 @@ def resolve(layers, registry=None):
         raise ConfigError('no value for %s in %s' % (
             ', '.join(missing), ', '.join(label for label, _ in layers) or 'any file'))
     if registry is not None and merged['version'] not in registry:
-        raise ConfigError('unknown LS-DYNA version %r (from %s)'
-                          % (merged['version'], provenance['version']),
+        raise ConfigError('unknown LS-DYNA version %s (from %s)'
+                          % (show(merged['version']), provenance['version']),
                           hint='Known versions: %s' % ', '.join(registry.keys()))
     return RunConfig(**merged), provenance
 

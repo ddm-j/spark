@@ -39,20 +39,6 @@ VERSION_KEYS = (
     '1410s', '1502s', '1410d', '1502d', '1420s', '1420d', '1610s', '1610d',
 )
 
-KILL_CASES = (
-    ('standard', 'ssh -x n005 kill -9 12345'),
-    ('node12', 'ssh -x n012 kill -9 7'),
-    ('two_lines', 'ssh -x n006 kill -9 111\nssh -x n007 kill -9 222'),
-    ('extra_spaces', 'ssh -x n005 kill -9    12345'),
-    ('no_x_flag', 'ssh n005 kill -9 12345'),
-    ('pid_on_next_line', 'ssh -x n005 kill -9\n4242'),
-    ('pid_missing', 'ssh -x n005 kill -9'),
-    ('pid_not_number', 'ssh -x n005 kill -9 abc'),
-    ('short_line', 'kill'),
-    ('empty_line', ''),
-    ('no_file', 'none'),
-)
-
 CLEAN_FILES = (
     'part_des', 'disk8', 'disk8_0001', 'd3plot', 'd3plot01', 'd3plot_notes.txt',
     'dbout', 'scr0000', 'scr_notes.txt', 'runrsf', 'runrsf01', 'mes0000', 'mes0001',
@@ -121,7 +107,7 @@ def main():
 
         # 3. kill_by_pid parsing -> lstc_qkill argument
         rows = []
-        for name, line in KILL_CASES:
+        for name, line in quirk_cases.KILL_CASES:
             out = ref.run(example.encode('latin-1'), kill_line=line)
             if out.kind == 'CRASH':
                 rows.append((name, 'CRASH', out.detail))
@@ -130,7 +116,7 @@ def main():
                 rows.append((name, 'QKILL', out.qkill or ''))
         write_lines('kill_expected.txt',
                     common + ['Format: <case> TAB <QKILL|CRASH> TAB <lstc_qkill argument or error>',
-                              'Cases: KILL_CASES in tests/tools/make_golden.py'],
+                              'Cases: KILL_CASES in tests/quirk_cases.py'],
                     rows)
 
         # 4. cleanup (cleand: Y, restart: N)

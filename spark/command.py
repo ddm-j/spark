@@ -10,6 +10,7 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 
 import re
 
+from ._compat import show
 from .errors import PreflightError
 
 LEGACY_PPN = 32
@@ -55,7 +56,7 @@ def check_legacy_path(path):
         bad = sorted(set(c for c in path if not _SHELL_SAFE.match(c)))
         raise PreflightError(
             'run directory path contains characters the legacy command line '
-            'cannot carry: %s' % ' '.join(repr(c) for c in bad),
+            'cannot carry: %s' % ' '.join(show(c) for c in bad),
             hint='Path: %s\nrunjob passes the path to /bin/sh unquoted; use a '
                  'directory name made of letters, digits and . _ - /' % path)
 
@@ -70,8 +71,8 @@ def legacy_argv(line):
                  'than launching a truncated command).')
     argv = line.split(' ')
     if '' in argv:
-        raise PreflightError('internal error: empty argument in command %r' % line)
+        raise PreflightError('internal error: empty argument in command %s' % show(line))
     for arg in argv:
         if not _SHELL_SAFE.match(arg):
-            raise PreflightError('argument %r would be interpreted by the shell' % arg)
+            raise PreflightError('argument %s would be interpreted by the shell' % show(arg))
     return argv

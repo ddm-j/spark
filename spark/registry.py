@@ -13,7 +13,7 @@ import re
 from collections import OrderedDict
 
 from . import sitecfg
-from ._compat import configparser, read_config_file
+from ._compat import configparser, read_config_file, show
 from .errors import RegistryError
 
 _KEY_RE = re.compile(r'^[A-Za-z0-9_.-]+$')
@@ -65,8 +65,8 @@ class Registry(object):
             return self._versions[key]
         except KeyError:
             raise RegistryError(
-                'LS-DYNA version %r is not in the version registry %s'
-                % (key, self.source),
+                'LS-DYNA version %s is not in the version registry %s'
+                % (show(key), self.source),
                 hint='Known versions: %s' % ', '.join(self.keys()))
 
 
@@ -102,15 +102,15 @@ def load(path=None):
 
         precision = get('precision').lower()
         if precision not in _PRECISION:
-            raise RegistryError('%s: precision must be single or double, not %r'
-                                % (where, precision))
+            raise RegistryError('%s: precision must be single or double, not %s'
+                                % (where, show(precision)))
         precision = 'single' if _PRECISION[precision] == 4 else 'double'
         directory = get('dir')
         binary = get('binary')
         if not directory.startswith('/'):
             raise RegistryError('%s: dir must be an absolute path' % where)
         if not binary or '/' in binary or re.search(r'\s', binary):
-            raise RegistryError('%s: invalid binary name %r' % (where, binary))
+            raise RegistryError('%s: invalid binary name %s' % (where, show(binary)))
         versions.append(Version(key, get('label', required=False) or key, precision,
                                 directory, binary, get('args', required=False).split()))
     if not versions:

@@ -40,3 +40,19 @@ def to_text(value, encoding='utf-8'):
     if isinstance(value, bytes):
         return value.decode(encoding, 'replace')
     return text_type(value)
+
+
+def show(value):
+    """Quote a value for a user message: 'text', non-printables escaped.
+    (Avoids %r, which prints u'...' on Python 2.)"""
+    out = []
+    for ch in to_text(value):
+        if ' ' <= ch <= '~':
+            out.append(ch)
+        elif ch == '\t':
+            out.append('\\t')
+        elif ord(ch) < 256:
+            out.append('\\x%02x' % ord(ch))
+        else:
+            out.append('\\u%04x' % ord(ch))
+    return "'" + ''.join(out) + "'"

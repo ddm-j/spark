@@ -170,3 +170,19 @@ def cases():
     add('ub_only_comments', '! nothing here\n')
     add('ub_empty_file', '')
     return c
+
+
+# kill_by_pid first-line variants (value of SPARK_STUB_KILL_LINE; "none" = no file)
+KILL_CASES = (
+    ('standard', 'ssh -x n005 kill -9 12345'),
+    ('node12', 'ssh -x n012 kill -9 7'),
+    ('two_lines', 'ssh -x n006 kill -9 111\nssh -x n007 kill -9 222'),
+    ('extra_spaces', 'ssh -x n005 kill -9    12345'),
+    ('no_x_flag', 'ssh n005 kill -9 12345'),
+    ('pid_on_next_line', 'ssh -x n005 kill -9\n4242'),
+    ('pid_missing', 'ssh -x n005 kill -9'),
+    ('pid_not_number', 'ssh -x n005 kill -9 abc'),
+    ('short_line', 'kill'),
+    ('empty_line', ''),
+    ('no_file', 'none'),
+)

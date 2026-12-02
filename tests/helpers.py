@@ -88,9 +88,10 @@ class Result(object):
 
 def run_spark(args, cwd, env, timeout=60):
     """Run bin/spark to completion with a hard timeout."""
-    proc = subprocess.Popen([sys.executable, SPARK] + list(args), cwd=cwd, env=env,
-                            stdin=open(os.devnull), stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, preexec_fn=os.setsid)
+    with open(os.devnull) as devnull:
+        proc = subprocess.Popen([sys.executable, SPARK] + list(args), cwd=cwd, env=env,
+                                stdin=devnull, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, preexec_fn=os.setsid)
     timer = threading.Timer(timeout, lambda: os.killpg(proc.pid, signal.SIGKILL))
     timer.start()
     try:
