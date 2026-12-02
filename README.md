@@ -51,8 +51,11 @@ bin/spark versions -v         # LS-DYNA versions in the registry
 - **Only the supervisor writes `d3kil` or signals mpirun.** `spark stop` and
   `spark kill` queue a request in `.spark/requests/`, so they work from any
   host that sees the run directory. A stop writes `sw1.` exactly once. A
-  kill sends SIGINT to mpirun's process group, then SIGTERM and SIGKILL if
-  needed.
+  kill does what you would do at the terminal: Ctrl-C (SIGINT) to mpirun's
+  process group, then Ctrl-C again one second later. Intel MPI passes the
+  first one to LS-DYNA, which only stops at its sense-switch prompt; the
+  second makes mpiexec abort. If mpirun is still alive `kill_grace` seconds
+  later, spark sends SIGTERM, then SIGKILL.
 - **If the supervisor itself dies,** `spark ls` shows `supervisor lost`.
   `spark kill`, run on the host that started the job, then kills mpirun
   directly and still releases the license.

@@ -16,7 +16,10 @@ Behaviour:
   * before each cycle, honours d3kil:
       sw1.  -> write d3dump01, print the sense-switch stop, delete d3kil, exit 0
       file  -> write status.out (estimates, real layout), delete d3kil, keep running
-  * SIGINT -> exit 130 (like mpirun losing its ranks); SIGTERM -> exit 143
+  * SIGINT behaves like Intel MPI mpiexec + LS-DYNA (tests/artifacts/r14_2/
+    stdout_ctrlc_end.log): the 1st prints "Sending Ctrl-C to processes" and
+    LS-DYNA waits at " .enter sense switch:" (no more cycles); the 2nd aborts
+    ("Ctrl-C caught... cleaning up processes") with exit 130. SIGTERM -> 143
   * SPARK_STUB_DYNA_D3KIL_EVERY=N: look at d3kil only every N cycles
     (real LS-DYNA: every 100 cycles); SPARK_STUB_DYNA_IGNORE_D3KIL=1: never;
     SPARK_STUB_DYNA_IGNORE_SIGINT=1: ignore SIGINT (forces kill escalation)
@@ -57,6 +60,23 @@ def on_term(signum, frame):
     sys.exit(128 + signum)
 
 
+INTERRUPTS = []
+
+
+def on_int(signum, frame):
+    INTERRUPTS.append(time.time())
+    log('fake_dyna sigint %d' % len(INTERRUPTS))
+    if len(INTERRUPTS) == 1:
+        out('[mpiexec@fakehead] Sending Ctrl-C to processes as requested')
+        out('[mpiexec@fakehead] Press Ctrl-C again to force abort')
+        sys.stdout.write(' .enter sense switch:')
+        sys.stdout.flush()
+        return
+    out('Ctrl-C caught... cleaning up processes')
+    out('APPLICATION TERMINATED WITH THE EXIT STRING: job ending due to timeout = -1')
+    os._exit(130)
+
+
 def main(argv):
     steps = int(os.environ.get('SPARK_STUB_DYNA_STEPS', '5'))
     pace = float(os.environ.get('SPARK_STUB_DYNA_PACE', '0.05'))
@@ -69,6 +89,8 @@ def main(argv):
     signal.signal(signal.SIGTERM, on_term)
     if os.environ.get('SPARK_STUB_DYNA_IGNORE_SIGINT') == '1':
         signal.signal(signal.SIGINT, signal.SIG_IGN)
+    else:
+        signal.signal(signal.SIGINT, on_int)
     log('fake_dyna start pid=%d' % pid)
 
     with open('kill_by_pid', 'w') as fh:
@@ -104,37 +126,34 @@ def main(argv):
     out(' termination time                  = %.3E' % t_term)
 
     cycle = 1
-    try:
-        for k in range(steps):
-            if k % every == 0 and not ignore_d3kil and os.path.exists('d3kil'):
-                with open('d3kil') as fh:
-                    req = fh.read().strip()
-                os.remove('d3kil')
-                log('fake_dyna d3kil %s' % req)
-                if req.startswith('sw1'):
-                    with open('d3dump01', 'w') as fh:
-                        fh.write('fake restart dump\n')
-                    t = k * t_term / max(steps, 1)
-                    out('')
-                    out(' *** Sense switch: sw1. detected in kill file')
-                    out(' ')
-                    out(' *** termination due to sense switch: sw1. ***')
-                    cycle_line(cycle, t, dt, 'write d3dump01 file')
-                    cycle_line(cycle, t, dt, 'flush i/o buffers')
-                    cycle_line(cycle, t, dt, 'write d3plot file')
-                    finish(t, cycle, nprocs)
-                    return 0
-                if req.startswith('file'):
-                    with open('status.out', 'w') as fh:
-                        fh.write('\n'.join(estimates((steps - k) * pace)) + '\n')
-            cycle = (k + 1) * 100
-            t = (k + 1) * t_term / max(steps, 1)
-            cycle_line(cycle, t, dt, 'write d3plot file')
-            time.sleep(pace)
-    except KeyboardInterrupt:
-        out(' *** interrupted (SIGINT)')
-        log('fake_dyna sigint')
-        return 130
+    for k in range(steps):
+        if k % every == 0 and not ignore_d3kil and os.path.exists('d3kil'):
+            with open('d3kil') as fh:
+                req = fh.read().strip()
+            os.remove('d3kil')
+            log('fake_dyna d3kil %s' % req)
+            if req.startswith('sw1'):
+                with open('d3dump01', 'w') as fh:
+                    fh.write('fake restart dump\n')
+                t = k * t_term / max(steps, 1)
+                out('')
+                out(' *** Sense switch: sw1. detected in kill file')
+                out(' ')
+                out(' *** termination due to sense switch: sw1. ***')
+                cycle_line(cycle, t, dt, 'write d3dump01 file')
+                cycle_line(cycle, t, dt, 'flush i/o buffers')
+                cycle_line(cycle, t, dt, 'write d3plot file')
+                finish(t, cycle, nprocs)
+                return 0
+            if req.startswith('file'):
+                with open('status.out', 'w') as fh:
+                    fh.write('\n'.join(estimates((steps - k) * pace)) + '\n')
+        cycle = (k + 1) * 100
+        t = (k + 1) * t_term / max(steps, 1)
+        cycle_line(cycle, t, dt, 'write d3plot file')
+        time.sleep(pace)
+        while INTERRUPTS:              # waiting at the sense-switch prompt
+            time.sleep(0.05)
 
     finish(t_term, cycle, nprocs)
     return int(os.environ.get('SPARK_STUB_DYNA_EXIT', '0'))

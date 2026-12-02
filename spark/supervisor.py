@@ -36,7 +36,18 @@ _ERROR_RE = re.compile(r'E\s*r\s*r\s*o\s*r\s+t\s*e\s*r\s*m\s*i\s*n\s*a\s*t\s*i\s
 # printed by LS-DYNA when it ends on a d3kil stop, whoever wrote it (spark,
 # or a user's `echo sw1. > d3kil`); swd. also writes a restart and stops
 _SENSE_STOP_RE = re.compile(r'termination due to sense switch:\s*sw[1d]\.')
-KILL_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGKILL)
+# Force kill = what users do at the terminal: Ctrl-C twice. Intel MPI's
+# mpiexec passes the first SIGINT on to LS-DYNA, which then waits at an
+# "enter sense switch:" prompt; the second SIGINT makes mpiexec abort the job
+# ("Ctrl-C caught... cleaning up processes"). SIGTERM and SIGKILL follow
+# only if mpirun is still alive after kill_grace.
+KILL_SIGNALS = (signal.SIGINT, signal.SIGINT, signal.SIGTERM, signal.SIGKILL)
+CTRL_C_GAP = 1.0   # seconds between the two SIGINTs
+
+
+def kill_wait(stage, settings):
+    """Seconds to wait after sending KILL_SIGNALS[stage]."""
+    return CTRL_C_GAP if stage == 0 else settings['kill_grace']
 
 
 def spark_bin():
@@ -305,7 +316,8 @@ class Supervisor(object):
         self.save(status=KILLING, kill_requested_at=time.time(), kill_reason=why)
         self.kill_next = 0
         self.escalate_kill(time.time())
-        return 'SIGINT sent to mpirun process group %d' % self.state['mpirun_pgid']
+        return ('Ctrl-C (SIGINT) sent to mpirun process group %d; the second follows '
+                'in %g s' % (self.state['mpirun_pgid'], CTRL_C_GAP))
 
     def escalate_kill(self, now):
         if self.state.get('status') != KILLING or now < self.kill_next:
@@ -313,8 +325,8 @@ class Supervisor(object):
         if self.kill_stage >= len(KILL_SIGNALS):
             return
         sig = KILL_SIGNALS[self.kill_stage]
+        self.kill_next = now + kill_wait(self.kill_stage, self.settings)
         self.kill_stage += 1
-        self.kill_next = now + self.settings['kill_grace']
         alive = kill_group(self.state['mpirun_pgid'], sig)
         self.log('sent signal %d to process group %d (%s)'
                  % (sig, self.state['mpirun_pgid'], 'ok' if alive else 'already gone'))

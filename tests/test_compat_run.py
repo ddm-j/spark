@@ -6,6 +6,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 import unittest
 
 from tests import helpers, quirk_cases
@@ -111,6 +112,12 @@ class CompatRun(unittest.TestCase):
                 lambda: any(l.startswith('fake_dyna start') for l in log_lines(self.log))
                 and os.path.exists(os.path.join(run, 'kill_by_pid'))))
             os.killpg(proc.pid, signal.SIGINT)          # terminal Ctrl-C
+            # as on the cluster: LS-DYNA now waits at its sense-switch prompt
+            self.assertTrue(helpers.wait_for(
+                lambda: 'fake_dyna sigint 1' in log_lines(self.log)))
+            time.sleep(0.5)
+            self.assertIsNone(proc.poll())
+            os.killpg(proc.pid, signal.SIGINT)          # Ctrl-C again: abort
             out, err = proc.communicate()
         finally:
             if proc.poll() is None:
@@ -118,7 +125,8 @@ class CompatRun(unittest.TestCase):
         out = out.decode('latin-1')
         log = log_lines(self.log)
         self.assertEqual(proc.returncode, 130, out + err.decode('latin-1'))
-        self.assertIn('fake_dyna sigint', log)
+        self.assertIn('fake_dyna sigint 2', log)
+        self.assertIn('Ctrl-C caught... cleaning up processes', out)
         self.assertIn('mpirun exited with code 130', out)
         self.assertTrue(log[-1].startswith('lstc_qkill '), log)
 

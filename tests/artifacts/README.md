@@ -14,6 +14,7 @@ copies their layout.
 | `d3hsp.tail` | `tail -100` of a run that finished normally (t=0.0598, 506001 cycles, 3h23m). |
 | `stdout_sw1_stop.log` | Complete stdout (`rj 2>&1 \| tee`) of a run stopped by hand with `echo sw1. > d3kil`. It contains `*** Sense switch: sw1. detected in kill file` and `*** termination due to sense switch: sw1. ***`, and `N o r m a l    t e r m i n a t i o n` is printed **twice**. |
 | `stdout_ctrlc.log` | stdout of a run stopped with Ctrl-C under rj. It ends mid-warning, because Ctrl-C also killed `tee`, so the real ending was not captured. |
+| `stdout_ctrlc_end.log` | The end of a Ctrl-C run, captured without `tee`. The 1st Ctrl-C gives `[mpiexec@…] Sending Ctrl-C to processes as requested`, `Press Ctrl-C again to force abort`, and LS-DYNA waits at ` .enter sense switch:`. The 2nd gives `Ctrl-C caught... cleaning up processes` / `APPLICATION TERMINATED WITH THE EXIT STRING: job ending due to timeout = -1`. The mpiexec hostname is redacted. |
 
 What stdout gives us, so the TUI does not need `d3hsp` or `status.out`:
 

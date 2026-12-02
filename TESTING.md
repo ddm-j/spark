@@ -109,10 +109,8 @@ From the runs above, please send:
   `tests/artifacts/r14_2/`. The real `kill_by_pid` format works with rj's
   fixed-field read, checked against the v2.08 binary.
 - [x] `d3hsp` tail from a finished run, and stdout of a `sw1.` stop: received
-- [ ] the **end** of a Ctrl-C run's stdout. Capture it without `tee` (Ctrl-C
-  kills `tee` too): `rj > ctrlc.log 2>&1`, press Ctrl-C, then
-  `tail -50 ctrlc.log`. Say whether LS-DYNA showed the sense-switch prompt,
-  or exited straight away.
+- [x] the end of a Ctrl-C run: received. The 1st Ctrl-C only reaches the
+  sense-switch prompt and the 2nd aborts, so `spark kill` now sends two.
 
 ## 10. Decisions needed (open items §8.2–8.5)
 
@@ -186,6 +184,9 @@ During a run: `$SPARK stop -y <run dir>`.
 
 During a run: `$SPARK kill -y <run dir>`.
 
+- [ ] `spark.log` ends with `Ctrl-C caught... cleaning up processes`, within
+  a few seconds of the kill.
+- [ ] `.spark/supervisor.log` shows two SIGINTs (signal 2) and no SIGTERM.
 - [ ] mpirun and all ranks die (check `ps` on the nodes), and the outcome
   is `killed`.
 - [ ] The license is released (`.spark/license.log`, `lstc_qstat`).
@@ -218,7 +219,7 @@ During a run, find the supervisor (`ps -ef | grep _supervise`) and run
 
 - [ ] `$SPARK ls` shows `(supervisor lost)`.
 - [ ] `$SPARK kill -y <dir>` on the same host kills mpirun's process group
-  and releases the license.
+  (two SIGINTs, as above) and releases the license.
 
 ## 19. Second run refused
 

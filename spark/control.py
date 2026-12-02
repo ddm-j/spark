@@ -14,7 +14,7 @@ import time
 from . import jobstate, license, sitecfg
 from .errors import SparkError
 from .follow import describe
-from .supervisor import KILL_SIGNALS, kill_group
+from .supervisor import KILL_SIGNALS, kill_group, kill_wait
 
 ACK_TIMEOUT = 15.0
 
@@ -119,12 +119,12 @@ def _kill_orphan(run_dir, state, settings, out):
     _say(out, 'spark: the supervisor of job %s is gone; killing directly' % state.get('job_id'))
     killed = False
     if pid and jobstate.same_process(pid, state.get('mpirun_starttime')):
-        for sig in KILL_SIGNALS:
+        for stage, sig in enumerate(KILL_SIGNALS):
             if not kill_group(pgid, sig):
                 break
             _say(out, 'spark: sent signal %d to process group %d' % (sig, pgid))
             killed = True
-            deadline = time.time() + settings['kill_grace']
+            deadline = time.time() + kill_wait(stage, settings)
             while time.time() < deadline and \
                     jobstate.same_process(pid, state.get('mpirun_starttime')):
                 time.sleep(0.2)

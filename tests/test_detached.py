@@ -173,13 +173,17 @@ class Detached(unittest.TestCase):
         self.start_long()
         res = self.spark('kill', '-y')
         self.assertEqual(res.rc, 0, res)
-        self.assertIn('SIGINT sent to mpirun process group', res.out)
+        self.assertIn('Ctrl-C (SIGINT) sent to mpirun process group', res.out)
         self.assertIn('finished: killed', res.out)
         state = self.state()
         self.assertEqual(state['outcome'], 'killed')
-        self.assertEqual(state['kill_signals'], [signal.SIGINT])
+        # like Ctrl-C twice at the terminal: the 1st only reaches the
+        # sense-switch prompt, the 2nd makes mpiexec abort
+        self.assertEqual(state['kill_signals'], [signal.SIGINT, signal.SIGINT])
+        with open(os.path.join(self.run_dir, 'spark.log')) as fh:
+            self.assertIn('Ctrl-C caught... cleaning up processes', fh.read())
         log = log_lines(self.log)
-        self.assertIn('fake_dyna sigint', log)
+        self.assertIn('fake_dyna sigint 2', log)
         self.assertTrue(log[-1].startswith('lstc_qkill '), log)
 
     def test_kill_escalates_when_sigint_is_ignored(self):
@@ -188,7 +192,8 @@ class Detached(unittest.TestCase):
         self.assertEqual(res.rc, 0, res)
         state = self.state()
         self.assertEqual(state['outcome'], 'killed', state)
-        self.assertEqual(state['kill_signals'], [signal.SIGINT, signal.SIGTERM])
+        self.assertEqual(state['kill_signals'],
+                         [signal.SIGINT, signal.SIGINT, signal.SIGTERM])
         self.assertEqual(state['exit_code'], 143)
 
     def test_unconsumed_d3kil_is_removed(self):
@@ -258,7 +263,7 @@ class Detached(unittest.TestCase):
         state = self.state()
         self.assertEqual(state['outcome'], 'killed', state)
         log = log_lines(self.log)
-        self.assertIn('fake_dyna sigint', log)
+        self.assertIn('fake_dyna sigint 2', log)
         self.assertTrue(log[-1].startswith('lstc_qkill '), log)
         # the next run works again
         res = self.spark('run', '-y', '-d')

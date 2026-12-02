@@ -1,0 +1,106 @@
+[START OF FILE REMOVED]
+ 
+ *** Warning 50134 (MPP+134)
+     Tracked node also belongs to reference segments
+     connectivity. This should not cause numerical problems.
+       tied interface #           = 5
+       tracked node #             = 1
+       segment #                  = 283
+       segment nodes:
+      2930 1 16 2935
+ Summary of warning messages for interface # = 5
+   number of warning messages                = 2591
+
+ *** Solid element cost is based on Xeon 64 hardware
+ *** Shell element cost is based on Xeon 64 hardware
+
+ Performing Decomposition -- Phase 1                           12/02/26 15:03:31
+
+ Performing Recursive Coordinate Bisection (RCB)
+
+ Memory required for decomposition      :   40206947  
+ Additional dynamic memory required     :  279643071  
+
+
+ Performing Decomposition -- Phase 2                           12/02/26 15:03:33
+
+ *** LSTC_REDUCE is ON
+
+ Performing Decomposition -- Phase 3                           12/02/26 15:03:38
+
+ input of data is completed
+
+ initial kinetic energy = 0.53911296E+09
+
+ The LS-DYNA time step size should not exceed     3.887E-07
+ to avoid contact instabilities.  If the step size is
+ bigger then scale the penalty of the offending surface.
+
+ The following binary output files are being created,
+ and contain data equivalent to the indicated ascii output files
+   binout0000: (on processor       0)
+    matsum                                  
+   binout0047: (on processor      47)
+    nodout                                  
+
+ Memory required to begin solution (memory=     41M memory2=   2292K)
+          Minimum   2291K on processor     0
+          Maximum   2292K on processor    62
+          Average   2291K
+
+ Additional dynamically allocated memory
+          Minimum     14M on processor    45
+          Maximum     28M on processor     0
+          Average     17M
+
+ Total allocated memory
+          Minimum     17M on processor    45
+          Maximum     30M on processor     0
+          Average     19M
+
+ initialization completed
+ Initial penetration for SI          1   0.00000 (tol=   0.00303)
+Initial penetration for SI          6   0.00000
+ Initial penetration for SI          7   0.00001 (tol=   0.00303)
+       1 t 0.0000E+00 dt 1.18E-07 flush i/o buffers            12/02/26 15:03:39
+       1 t 0.0000E+00 dt 1.18E-07 write d3plot file            12/02/26 15:03:39
+ cpu time per zone cycle............         8 nanoseconds
+ average cpu time per zone cycle....        29 nanoseconds
+ average clock time per zone cycle..        75 nanoseconds
+
+ estimated total cpu time          =     35380 sec (       9 hrs 49 mins)
+ estimated cpu time to complete    =     35337 sec (       9 hrs 48 mins)
+ estimated total clock time        =     91315 sec (      25 hrs 21 mins)
+ estimated clock time to complete  =     91256 sec (      25 hrs 20 mins)
+ termination time                  = 6.500E-02
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263590 at int. point 1
+       2.0022E-01 > failure crit 2.0000E-01 at time 8.3653E-05
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     volumetric strain of element 1263589 at int. point 1
+      -2.0014E-01 > failure crit -2.0000E-01 at time 8.5191E-05
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1263591 at int. point 1
+       2.0024E-01 > failure crit 2.0000E-01 at time 1.1797E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 62)
+     effective strain of element 1259172 at int. point 1
+       2.0005E-01 > failure crit 2.0000E-01 at time 1.2873E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1259171 at int. point 1
+       2.0028E-01 > failure crit 2.0000E-01 at time 1.3915E-04
+ 
+ *** Warning 40487 (SOL+487) (processor # 47)
+     effective strain of element 1263588 at int. point 1
+       2.0014E-01 > failure crit 2.0000E-01 at time 1.4849E-04
+[mpiexec@[head node]] Sending Ctrl-C to processes as requested
+[mpiexec@[head node]] Press Ctrl-C again to force abort
+
+
+
+ .enter sense switch:Ctrl-C caught... cleaning up processes
+APPLICATION TERMINATED WITH THE EXIT STRING: job ending due to timeout = -1

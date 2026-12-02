@@ -56,7 +56,7 @@ def user_file(name):
 SETTING_DEFAULTS = {
     'heartbeat': 5.0,        # seconds between supervisor heartbeats in state.json
     'lost_after': 60.0,      # heartbeat age after which another host calls it lost
-    'kill_grace': 15.0,      # seconds between SIGINT -> SIGTERM -> SIGKILL
+    'kill_grace': 15.0,      # seconds after the 2nd SIGINT before SIGTERM, then SIGKILL
     'status_poll': 0.0,      # seconds between "file" writes to d3kil (0 = off)
     'busy_retry': float(BUSY_RETRY_SECONDS),
     'keep_finished_days': 7.0,   # spark ls forgets finished jobs after this
