@@ -7,8 +7,9 @@ LS-DYNA stdout and must be replaced by replays of real captured logs before
 the Phase 3 parsers are finalized (KICKOFF.md section 8, item 1).
 
 Behaviour:
-  * writes kill_by_pid (one "ssh -x HOST kill -9 PID" line per host) and a
-    minimal d3hsp containing a *CONTROL_TERMINATION echo
+  * writes kill_by_pid in the real R14 format (one line per host:
+    ssh -x HOST 'kill -9 PID PID ...') and a minimal d3hsp whose banner and
+    termination-time lines copy the real layout (tests/artifacts/)
   * prints SPARK_STUB_DYNA_STEPS cycle lines, SPARK_STUB_DYNA_PACE seconds apart
   * before each cycle, honours d3kil:
       sw1.  -> write d3dump01, print normal termination, delete d3kil, exit 0
@@ -69,14 +70,19 @@ def main(argv):
     log('fake_dyna start pid=%d' % pid)
 
     with open('kill_by_pid', 'w') as fh:
-        for host in hosts:
-            fh.write('ssh -x %s kill -9 %d\n' % (host, pid))
+        for n, host in enumerate(hosts):
+            # first PID is ours so `sh kill_by_pid` reaches the fake run;
+            # the rest are made-up rank PIDs
+            pids = [pid] + [900000 + 100 * n + r for r in range(3)]
+            fh.write("ssh -x %s 'kill -9 %s'\n" % (host, ' '.join(str(p) for p in pids)))
 
     with open('d3hsp', 'w') as fh:
         fh.write(' (synthetic d3hsp written by spark fake_dyna)\n')
-        fh.write(' *CONTROL_TERMINATION\n')
-        fh.write('     termination time. . . . . . . . . . . . . . . . . .  %.4E\n'
-                 % t_term)
+        fh.write('     |  Version : mpp s R14                              |\n')
+        fh.write('     |  Hostname   : %-35s|\n' % hosts[0])
+        fh.write('     |  Precision  : Single precision (I4R4)             |\n')
+        fh.write('    termination time...............................    %.4E\n' % t_term)
+        fh.write('    termination time for dynamic relaxation........    0.0000E+00\n')
 
     out(' (synthetic fake LS-DYNA output - not a real log)')
     out(' Date: 12/02/2026      Time: 20:14:00')

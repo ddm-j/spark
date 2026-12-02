@@ -3,6 +3,8 @@
 # Format: <case> TAB <QKILL|CRASH> TAB <lstc_qkill argument or error>
 # Cases: KILL_CASES in tests/quirk_cases.py
 standard	QKILL	12345@n005.cae.local
+real_r14_two_nodes	QKILL	81492@n005.cae.local
+real_r14_six_digit_pid	QKILL	240252@n006.cae.local
 node12	QKILL	7@n012.cae.local
 two_lines	QKILL	111@n006.cae.local
 extra_spaces	QKILL	12345@n005.cae.local

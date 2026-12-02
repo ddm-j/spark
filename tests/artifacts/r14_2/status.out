@@ -1,0 +1,8 @@
+ cpu time per zone cycle............         9 nanoseconds
+ average cpu time per zone cycle....        29 nanoseconds
+ average clock time per zone cycle..        74 nanoseconds
+
+ estimated total cpu time          =     35920 sec (       9 hrs 58 mins)
+ estimated cpu time to complete    =     35878 sec (       9 hrs 57 mins)
+ estimated total clock time        =     90918 sec (      25 hrs 15 mins)
+ estimated clock time to complete  =     90858 sec (      25 hrs 14 mins)

@@ -1,0 +1,269 @@
+
+
+ ***************************************************************
+ *            ANSYS LEGAL NOTICES                              *
+ ***************************************************************
+ *                                                             *
+ * Copyright 1971-2025 ANSYS, Inc.  All rights reserved.       *
+ * Unauthorized use, distribution or duplication is            *
+ * prohibited.                                                 *
+ *                                                             *
+ * Ansys is a registered trademark of ANSYS, Inc. or its       *
+ * subsidiaries in the United States or other countries.       *
+ * See the ANSYS, Inc. online documentation or the ANSYS, Inc. *
+ * documentation CD or online help for the complete Legal      *
+ * Notice.                                                     *
+ *                                                             *
+ ***************************************************************
+ *                                                             *
+ * THIS ANSYS SOFTWARE PRODUCT AND PROGRAM DOCUMENTATION       *
+ * INCLUDE TRADE SECRETS AND CONFIDENTIAL AND PROPRIETARY      *
+ * PRODUCTS OF ANSYS, INC., ITS SUBSIDIARIES, OR LICENSORS.    *
+ * The software products and documentation are furnished by    *
+ * ANSYS, Inc. or its subsidiaries under a software license    *
+ * agreement that contains provisions concerning               *
+ * non-disclosure, copying, length and nature of use,          *
+ * compliance with exporting laws, warranties, disclaimers,    *
+ * limitations of liability, and remedies, and other           *
+ * provisions.  The software products and documentation may be *
+ * used, disclosed, transferred, or copied only in accordance  *
+ * with the terms and conditions of that software license      *
+ * agreement.                                                  *
+ *                                                             *
+ * ANSYS, Inc. is a UL registered                              *
+ * ISO 9001:2015 company.                                      *
+ *                                                             *
+ ***************************************************************
+ *                                                             *
+ * This product is subject to U.S. laws governing export and   *
+ * re-export.                                                  *
+ *                                                             *
+ * For U.S. Government users, except as specifically granted   *
+ * by the ANSYS, Inc. software license agreement, the use,     *
+ * duplication, or disclosure by the United States Government  *
+ * is subject to restrictions stated in the ANSYS, Inc.        *
+ * software license agreement and FAR 12.212 (for non-DOD      *
+ * licenses).                                                  *
+ *                                                             *
+ ***************************************************************
+
+      Date: 12/02/2026      Time: 11:20:05  
+      ___________________________________________________ 
+     |                                                   |
+     |  LS-DYNA, A Program for Nonlinear Dynamic         |
+     |  Analysis of Structures in Three Dimensions       |
+     |  Date    : 05/28/2025    Time: 13:58:38           |
+     |  Version : mpp s R14                              |
+     |  Revision: R14.2-53-g05f4004db4                   |
+     |  AnLicVer: 2025 R2 (20250506+dl-73-g4dde854)      |
+     |                                                   |
+     |  Features enabled in this version:                |
+     |    Distributed Memory Parallel                    |
+     |    FFTW (multi-dimensional FFTW Library)          |
+     |    ANSYSLIC enabled                               |
+     |                                                   |
+     |  Licensed to: [company redacted]                  |
+     |  Issued by  : [redacted]               |
+     |                                                   |
+     |  Platform   : Intel-MPI 2018 Xeon64               |
+     |  OS Level   : Linux CentOS 7.9 uom                |
+     |  Compiler   : Intel Fortran Compiler 19.0 AVX512  |
+     |  Hostname   : n005                                |
+     |  Precision  : Single precision (I4R4)             |
+     |                                                   |
+     |  Unauthorized use infringes Ansys Inc. copyrights |
+     |___________________________________________________|
+
+
+ Command line options: plabels=yes 
+                       i=[input filepath redacted] 
+                       memory=500M 
+                       memory2=500M
+
+ Input file: [input filepath redacted]                       
+
+ The native file format       : 32-bit small endian
+ Memory size from command line:   500000000,            0
+ Memory size from command line:   500000000,    500000000
+
+ Memory for the head node
+ Memory installed (MB)        :       192641
+ Memory available (MB)        :       187814
+
+ ********  notice  ********  notice  ********  notice  ********
+ *                                                            *
+ * This is the LS-DYNA Finite Element code.                   *
+ *                                                            *
+ * Neither LST nor the authors assume any responsibility for  *
+ * the validity, accuracy, or applicability of any results    *
+ * obtained from this system. Users must verify their own     *
+ * results.                                                   *
+ *                                                            *
+ * LST endeavors to make the LS-DYNA code as complete,        *
+ * accurate and easy to use as possible.                      *
+ * Suggestions and comments are welcomed.  Please report any  *
+ * errors encountered in either the documentation or results  *
+ * immediately to LST through your site focus.                *
+ *                                                            *
+ * Copyright (C) 1990-2021                                    *
+ * by Livermore Software Technology, LLC                      *
+ * All rights reserved                                        *
+ *                                                            *
+ ********  notice  ********  notice  ********  notice  ********
+ 
+LSTC Environment Variables:
+ 
+LSTC_INTERNAL_CLIENT=off
+LSTC_LICENSE_SERVER=[redacted]
+LSTCHOME=/opt/lsdyna
+ 
+
+ Beginning of keyword reader                                   12/02/26 11:20:07
+
+                                                               12/02/26 11:20:09
+ Open include file: [input filepath redacted]
+
+                                                               12/02/26 11:20:09
+ Open include file: [input filepath redacted]
+
+                                                               12/02/26 11:20:09
+ Open include file: [input filepath redacted]
+
+                                                               12/02/26 11:20:11
+ Open include file: [input filepath redacted]
+
+                                                               12/02/26 11:20:13
+ Open include file: [input filepath redacted]
+
+                                                               12/02/26 11:20:15
+ Open include file: [input filepath redacted]
+
+                                                               12/02/26 11:20:17
+ Open include file: [input filepath redacted]
+
+                                                               12/02/26 11:20:20
+ Open include file: [input filepath redacted]
+
+                                                               12/02/26 11:20:20
+ Open include file: [input filepath redacted]
+
+                                                               12/02/26 11:20:20
+1169:    termination time...............................    0.6500E-01
+1170-
+1171-    termination cycle..............................             0
+1172-
+1173-    reduction factor for minimum time step (TSMIN).    0.0000E+00
+1174-
+1175-    percent change in energy ratio for termination.    0.0000E+00
+1176-
+1177-    percent change in total mass for termination...    0.0000E+00
+--
+1886:    termination time for dynamic relaxation........    0.0000E+00
+1887-          eq.0.0:  convergence terminates relaxation     
+1888-          gt.0.0:  termination at specified time         
+1889-                   unless convergence is attained        
+1890-
+1891-    scale factor for dyn relax time step...........    0.8000E+00
+1892-
+1893-    automatic determination of dr factors..........             0
+1894-          eq.0:  off (default)                          
+
+      total number of failed solid  elements =  302572
+      total number of failed beam   elements =       0
+      total number of failed shell  elements =       0
+      total number of failed tshell elements =       0
+
+ S u m m a r y   F r o m   A l l  P r o c e s s o r s
+ f a i l e d   e l e m e n t   r e p o r t  time= 5.57603E-02
+
+ CPU     0 CPU     1 CPU     2 CPU     3 CPU     4 CPU     5 CPU     6 CPU     7
+ --------- --------- --------- --------- --------- --------- --------- ---------
+       101         0      2299         0      1027      1484       498      3076
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+
+ CPU     8 CPU     9 CPU    10 CPU    11 CPU    12 CPU    13 CPU    14 CPU    15
+ --------- --------- --------- --------- --------- --------- --------- ---------
+      1436      8622        57       681     13755     23145      9261       999
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+
+ CPU    16 CPU    17 CPU    18 CPU    19 CPU    20 CPU    21 CPU    22 CPU    23
+ --------- --------- --------- --------- --------- --------- --------- ---------
+      2158         0        74         0      1010      1220      2988       148
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+
+ CPU    24 CPU    25 CPU    26 CPU    27 CPU    28 CPU    29 CPU    30 CPU    31
+ --------- --------- --------- --------- --------- --------- --------- ---------
+     13407     23922     10895      1252      6852       324        81         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+
+ CPU    32 CPU    33 CPU    34 CPU    35 CPU    36 CPU    37 CPU    38 CPU    39
+ --------- --------- --------- --------- --------- --------- --------- ---------
+       107      2890         0         0     20699      3269      4116         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+
+ CPU    40 CPU    41 CPU    42 CPU    43 CPU    44 CPU    45 CPU    46 CPU    47
+ --------- --------- --------- --------- --------- --------- --------- ---------
+      4893       112     20911      8198     10455      1033      6265      3150
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+
+ CPU    48 CPU    49 CPU    50 CPU    51 CPU    52 CPU    53 CPU    54 CPU    55
+ --------- --------- --------- --------- --------- --------- --------- ---------
+     20240      4010      6232      1046      1301        26         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+
+ CPU    56 CPU    57 CPU    58 CPU    59 CPU    60 CPU    61 CPU    62 CPU    63
+ --------- --------- --------- --------- --------- --------- --------- ---------
+     20328      6467      6114        81      9742      1317      4624      4176
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+
+      total number of failed solid  elements =  302574
+      total number of failed beam   elements =       0
+      total number of failed shell  elements =       0
+      total number of failed tshell elements =       0
+
+ S u m m a r y   F r o m   A l l  P r o c e s s o r s
+ f a i l e d   e l e m e n t   r e p o r t  time= 5.57604E-02
+
+ CPU     0 CPU     1 CPU     2 CPU     3 CPU     4 CPU     5 CPU     6 CPU     7
+ --------- --------- --------- --------- --------- --------- --------- ---------
+       101         0      2299         0      1027      1484       498      3076
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+
+ CPU     8 CPU     9 CPU    10 CPU    11 CPU    12 CPU    13 CPU    14 CPU    15
+ --------- --------- --------- --------- --------- --------- --------- ---------
+      1436      8622        57       682     13755     23145      9261       999
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+
+ CPU    16 CPU    17 CPU    18 CPU    19 CPU    20 CPU    21 CPU    22 CPU    23
+ --------- --------- --------- --------- --------- --------- --------- ---------
+      2158         0        74         0      1010      1220      2988       148
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+
+ CPU    24 CPU    25 CPU    26 CPU    27 CPU    28 CPU    29 CPU    30 CPU    31
+ --------- --------- --------- --------- --------- --------- --------- ---------
+     13407     23922     10895      1252      6852       324        81         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0
+         0         0         0         0         0         0         0         0

@@ -59,7 +59,7 @@ class CompatRun(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(run, 'appfile')))  # rj's file
 
         pid = [l for l in log if l.startswith('fake_dyna start')][0].split('=')[1]
-        self.assertIn('ssh n005 kill -9 %s' % pid, log)          # kill_by_pid ran
+        self.assertIn('ssh n005 kill -9 %s 900000 900001 900002' % pid, log)  # kill_by_pid ran
         self.assertEqual(log[-1], 'lstc_qkill %s@n005.cae.local' % pid)
         self.assertFalse(os.path.exists(os.path.join(run, 'd3plot01')))
         self.assertTrue(os.path.exists(os.path.join(run, 'notes.txt')))

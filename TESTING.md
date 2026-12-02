@@ -105,12 +105,13 @@ In the directory from step 5, after a run that wrote `d3dump01`, set
 From the runs above, please send:
 
 - [ ] `spark-run.log` (full stdout) from a normal run, ideally R14–R16
-- [ ] `d3hsp`, `kill_by_pid` and `status.out` (if present) from that run
+- [x] `d3hsp` (excerpt), `kill_by_pid` and `status.out`: received, see
+  `tests/artifacts/r14_2/`. The real `kill_by_pid` format works with rj's
+  fixed-field read, checked against the v2.08 binary.
+- [ ] `d3hsp` tail from a run that **finished**: the termination and timing
+  block at the end (`tail -100 d3hsp`)
 - [ ] stdout from a run stopped with `echo "sw1." > d3kil`
 - [ ] stdout from the Ctrl-C run (step 6)
-- [ ] the exact first line of a real `kill_by_pid`. spark currently assumes
-  `ssh -x n005 kill -9 12345`. If the real format differs, rj's
-  `lstc_qkill` call is already wrong today.
 
 ## 10. Decisions needed (open items §8.2–8.5)
 
