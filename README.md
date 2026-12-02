@@ -153,6 +153,8 @@ tests/tools/           make_golden.py, fuzz_compat.py (need gfortran + Python 3)
 tests/run_tests.sh               # Python 2.7.5 (CentOS 7 container) + Python 3
 tests/run_tests.sh local         # with the local `python` (e.g. on the head node)
 tests/run_tests.sh tui           # job view in tmux, under Python 2.7.5 and 3
+tests/demo.py --replay           # try the job view: fake job, fake cluster, no LS-DYNA
+tests/demo.py kill -y            # ...and any spark command against that demo job
 python3 tests/tools/make_golden.py        # re-record golden files from legacy/runjob.f
 python3 tests/tools/fuzz_compat.py 5000   # differential fuzz vs the real binary
 ```

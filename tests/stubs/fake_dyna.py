@@ -26,7 +26,8 @@ Behaviour:
   * SPARK_STUB_DYNA_REPLAY=FILE: instead of synthetic output, play back a
     real captured stdout log, one cycle line per step (the log's own ending
     -- sense switch, termination, Ctrl-C -- is left out; d3kil and SIGINT
-    are still honoured as above)
+    are still honoured as above).  SPARK_STUB_DYNA_REPLAY_EXTEND=N then
+    carries on for N more cycle lines from where the log ends (same dt)
   * otherwise ends with a normal-termination line and exits with
     SPARK_STUB_DYNA_EXIT (default 0)
 
@@ -186,20 +187,50 @@ def main(argv):
     return int(os.environ.get('SPARK_STUB_DYNA_EXIT', '0'))
 
 
-def main_replay(chunks, pace, every, ignore_d3kil, nprocs):
-    for k, chunk in enumerate(chunks):
-        if k and k % every == 0 and not ignore_d3kil and os.path.exists('d3kil'):
-            with open('d3kil') as fh:
-                req = fh.read().strip()
-            os.remove('d3kil')
-            log('fake_dyna d3kil %s' % req)
-            if req.startswith('sw1'):
-                out(' *** Sense switch: sw1. detected in kill file')
-                out(' *** termination due to sense switch: sw1. ***')
-                finish(0.0, 0, nprocs)
-                return 0
+def last_cycle(chunks):
+    """(cycle, t, dt) of the log's last cycle line, or None."""
+    import re
+    found = None
+    for chunk in chunks:
         for line in chunk:
-            out(line)
+            m = re.match(r'^\s*(\d+)\s+t\s+(\S+)\s+dt\s+(\S+)', line)
+            if m:
+                found = (int(m.group(1)), float(m.group(2)), float(m.group(3)))
+    return found
+
+
+def check_d3kil(nprocs):
+    """Honour d3kil like LS-DYNA; True if the run must end (sw1.)."""
+    with open('d3kil') as fh:
+        req = fh.read().strip()
+    os.remove('d3kil')
+    log('fake_dyna d3kil %s' % req)
+    if req.startswith('sw1'):
+        out(' *** Sense switch: sw1. detected in kill file')
+        out(' *** termination due to sense switch: sw1. ***')
+        finish(0.0, 0, nprocs)
+        return True
+    return False
+
+
+def main_replay(chunks, pace, every, ignore_d3kil, nprocs):
+    extend = int(os.environ.get('SPARK_STUB_DYNA_REPLAY_EXTEND', '0'))
+    last = last_cycle(chunks) if extend > 0 else None
+    total = len(chunks) + (extend if last else 0)
+    for k in range(total):
+        if k and k % every == 0 and not ignore_d3kil and os.path.exists('d3kil'):
+            if check_d3kil(nprocs):
+                return 0
+        if k < len(chunks):
+            for line in chunks[k]:
+                out(line)
+        else:
+            # carry on from the log's last cycle line, with the current clock
+            cycle, t, dt = last
+            cycle += 500
+            t += 500 * dt
+            last = (cycle, t, dt)
+            cycle_line(cycle, t, dt, 'flush i/o buffers' if k % 10 == 9 else 'write d3plot file')
         time.sleep(pace)
         while INTERRUPTS:
             time.sleep(0.05)

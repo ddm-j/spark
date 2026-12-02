@@ -245,11 +245,20 @@ As well as the §9 artifacts, please send:
 Use the same checkout and `$SPARK` as before, from the terminal you normally
 use (PuTTY, a Linux terminal, `screen`/`tmux`, ...). Tell me which one it was.
 
-## 21. Test suite
+## 21. Test suite, and the demo (no LS-DYNA needed)
 
 ```bash
 tests/run_tests.sh local       # expect "OK" (TUI tests skip if tmux is missing)
+tests/demo.py --replay         # fake job on a fake cluster, opens the job view
 ```
+
+The demo is safe on the head node. Its fake `ssh`, `mpirun` and `lstc_qkill`
+come first on the PATH, so nothing reaches the nodes or the license server.
+Everything stays in `/tmp/spark-demo-$USER`. Try `s`, `K`, `q`, then
+`tests/demo.py attach`, `tests/demo.py ls` and `tests/demo.py kill -y`.
+`tests/demo.py --busy 20` starts with n006 busy, so you can try cancelling.
+
+- [ ] The demo's job view draws correctly in your terminal, and the keys work.
 
 ## 22. Job view on a real run
 
