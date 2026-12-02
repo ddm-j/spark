@@ -6,8 +6,9 @@ replace it. The two tools share only `runjob.cfg`, and spark never modifies
 rj's binary or files. See [docs/KICKOFF.md](docs/KICKOFF.md) for the full
 brief.
 
-**Status: Phase 1 (core library + compat mode).** Detached runs, the TUI and
-the config form come in later phases.
+**Status: Phase 2 (detached runs).** Phase 1 added the core library and
+compat mode. The TUI (Phase 3) and the config form (Phase 4) are still to
+come.
 
 ## Requirements
 
@@ -18,16 +19,53 @@ the config form come in later phases.
 ## Usage
 
 ```bash
-bin/spark run --compat -y     # launch ./dyn.k exactly like runjob v2.08
-bin/spark run --compat -y -n  # dry run: command, node status, cleanup list
+bin/spark run -y              # detached run under a supervisor; follows the output
+bin/spark run -y -d           # same, but return immediately
+bin/spark run -y -n           # dry run: command, node status, exact cleanup list
+bin/spark attach [dir]        # follow a job (Ctrl-C detaches; the job keeps running)
+bin/spark stop [dir]          # graceful stop: sw1. to d3kil (asks first; -y to skip)
+bin/spark kill [dir]          # force kill, then license cleanup (asks first; -y to skip)
+bin/spark ls                  # your jobs, in all directories
+
+bin/spark run --compat -y     # foreground, exactly like runjob v2.08
 bin/spark check               # how rj and spark each read ./runjob.cfg
 bin/spark versions -v         # LS-DYNA versions in the registry
 ```
 
+### Detached runs (`spark run -y`)
+
+- **Config and checks.** spark reads `runjob.cfg` with the strict parser.
+  Keys missing from it come from the defaults files. It then checks
+  everything: nodes, version, `dyn.k`, the restart dump, and the path.
+- **Launch.** It hands the job to a **supervisor** that runs in its own
+  session with no terminal. Closing the terminal, losing ssh, or quitting
+  `screen` does not affect the job.
+- **What the supervisor does:**
+  - waits while nodes are busy; cleanup happens only after the wait;
+  - deletes the strict list of LS-DYNA output files, which spares user
+    files such as `scripts/` and `status_*`;
+  - starts mpirun in its own process group, with all output in `spark.log`;
+  - releases the license afterwards, as rj does;
+  - records the outcome: `normal`, `stopped`, `error`, `killed`,
+    `cancelled`, `failed` or `unknown`.
+- **Only the supervisor writes `d3kil` or signals mpirun.** `spark stop` and
+  `spark kill` queue a request in `.spark/requests/`, so they work from any
+  host that sees the run directory. A stop writes `sw1.` exactly once. A
+  kill sends SIGINT to mpirun's process group, then SIGTERM and SIGKILL if
+  needed.
+- **If the supervisor itself dies,** `spark ls` shows `supervisor lost`.
+  `spark kill`, run on the host that started the job, then kills mpirun
+  directly and still releases the license.
+- **Files written:** `spark.log` and `.spark/`, which holds `state.json`,
+  `job.json`, `appfile`, `supervisor.log`, `license.log`, and `logs/` with
+  earlier `spark.log` files. Jobs are also listed in `~/.spark/jobs/`.
+
+### Compat mode (`spark run --compat -y`)
+
 `spark run --compat -y` builds the same command line as runjob v2.08, byte
 for byte. It also deletes the same files and waits on busy nodes the same
-way. On Ctrl-C, mpirun dies but spark survives and still releases the
-license, as with rj.
+way. It runs in the foreground, like rj. On Ctrl-C, mpirun dies but spark
+survives and still releases the license, as with rj.
 
 Compat mode differs from v2.08 only where v2.08 crashes, deletes data too
 early, or runs something it shouldn't (KICKOFF.md §3.5):
@@ -54,10 +92,12 @@ uses the `site/` directory of this checkout.
 | `$SPARK_DYNA_HOME/versions.ini` | version key → binary directory, name, extra args (the v2.08 table, as data) |
 | `$SPARK_DYNA_HOME/defaults.cfg` | site defaults (runjob.cfg format) |
 | `~/.spark/defaults.cfg` | per-user defaults; these override the site defaults |
+| `$SPARK_DYNA_HOME/spark.ini` | supervisor settings: heartbeat, kill grace, status polling (off), busy retry |
+| `~/.spark/spark.ini` | per-user overrides of `spark.ini` |
 
 `runjob.cfg` in the run directory takes priority over both defaults files.
-The defaults files only fill in keys it leaves out. In Phase 1, the layered
-defaults are used only by `spark check`; compat mode reads `./runjob.cfg`
+The defaults files only fill in keys it leaves out. Detached runs and
+`spark check` use these layered defaults. Compat mode reads `./runjob.cfg`
 alone, exactly as v2.08 does.
 
 ## Layout
@@ -66,8 +106,10 @@ alone, exactly as v2.08 does.
 bin/spark              launcher
 spark/                 cfg.py (legacy + strict parsers), fortran.py (gfortran read emulation),
                        registry.py, command.py, cleanup.py, cluster.py, license.py,
-                       legacy_run.py, cli.py, proc.py, sitecfg.py
-site/                  default SPARK_DYNA_HOME (versions.ini, defaults.cfg)
+                       preflight.py, legacy_run.py (compat), launch.py + supervisor.py +
+                       jobstate.py (detached runs), control.py (ls/stop/kill),
+                       follow.py (attach), cli.py, proc.py, sitecfg.py
+site/                  default SPARK_DYNA_HOME (versions.ini, defaults.cfg, spark.ini)
 legacy/                runjob.f v2.08 + example runjob.cfg (reference only, untouched)
 tests/                 unit, golden and behaviour tests; stubs/ = fake cluster
 tests/golden/          outputs recorded from the real v2.08 binary

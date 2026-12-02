@@ -17,7 +17,7 @@ each step as pass or fail, with output where something looks wrong.
 
 ```bash
 python -V                      # expect Python 2.7.5
-tests/run_tests.sh local       # expect "OK" (about 42 tests, uses the fake cluster in tests/stubs)
+tests/run_tests.sh local       # expect "OK" (about 65 tests, uses the fake cluster in tests/stubs)
 ```
 
 ## 2. Version registry
@@ -125,3 +125,112 @@ From the runs above, please send:
   | grep -i -m3 'gcc\|ifort'`)? spark's legacy parser matches gfortran.
   Ordinary cfg files read the same under any compiler; only malformed
   lines might differ.
+
+# Phase 2 cluster checklist (detached runs)
+
+Use the same checkout and `$SPARK` as in Phase 1. Use a small deck that
+runs for a few minutes. Each step needs its own run directory, or wait for
+the previous job to finish. Note: a detached mpirun has no terminal and
+reads stdin from `/dev/null`. If LS-DYNA or mpirun misbehaves under those
+conditions, that is the most important thing to report.
+
+## 11. Dry run
+
+```bash
+$SPARK run -y -n
+```
+
+- [ ] It shows the command, node status and the exact list of files it
+  would delete, and it deletes nothing.
+- [ ] It warns about any keys taken from defaults, and about anything rj
+  would read differently.
+
+## 12. Detached run and follow
+
+```bash
+$SPARK run -y            # follows the output; Ctrl-C detaches
+```
+
+- [ ] `[spark]` status lines appear: waiting (if busy), then running, then
+  finished with outcome `normal`.
+- [ ] Afterwards, `spark.log` holds the full LS-DYNA output, and
+  `.spark/license.log` shows `kill_by_pid` / `lstc_qkill` for this run.
+- [ ] `lstc_qstat` (or the usual license check) shows the license released.
+
+## 13. Survives the terminal
+
+Start with `$SPARK run -y -d`, then close the terminal or drop the ssh
+session. Log in again:
+
+```bash
+$SPARK ls
+$SPARK attach <run dir>  # Ctrl-C detaches; the job keeps running
+```
+
+- [ ] The job is still running and `ls` shows it with nodes, version and
+  elapsed time.
+- [ ] `attach` replays the log and follows it to the end.
+
+## 14. Graceful stop
+
+During a run: `$SPARK stop -y <run dir>`.
+
+- [ ] `.spark/supervisor.log` shows `sw1.` written once to `d3kil`.
+- [ ] LS-DYNA ends at its next d3kil check (about every 100 cycles) with a
+  restart dump, and the outcome is `stopped`.
+- [ ] A second `stop` reports "already stopping" and writes nothing.
+
+## 15. Force kill
+
+During a run: `$SPARK kill -y <run dir>`.
+
+- [ ] mpirun and all ranks die (check `ps` on the nodes), and the outcome
+  is `killed`.
+- [ ] The license is released (`.spark/license.log`, `lstc_qstat`).
+- [ ] No `dyna` processes are left on any node, so the next job does not
+  wait as "busy".
+
+## 16. Busy wait and cancel
+
+Start a job while the nodes are in use, by your own run or someone else's.
+
+- [ ] Status is `waiting`, naming the busy node. Nothing in the run
+  directory was deleted yet.
+- [ ] `$SPARK stop -y <dir>` while waiting gives outcome `cancelled`, and
+  nothing was deleted or launched.
+
+## 17. Control from another host
+
+Start a job on the head node. From another host that mounts the same
+directory (e.g. a workstation or node), run `$SPARK stop -y <dir>` or
+`kill -y`.
+
+- [ ] The request is carried out by the supervisor on the head node.
+- [ ] `ls` on the other host shows the job only if it shares `~/.spark`.
+  The job state itself is read from the run directory.
+
+## 18. Lost supervisor (simulated failure)
+
+During a run, find the supervisor (`ps -ef | grep _supervise`) and run
+`kill -9` on it. Do not kill mpirun.
+
+- [ ] `$SPARK ls` shows `(supervisor lost)`.
+- [ ] `$SPARK kill -y <dir>` on the same host kills mpirun's process group
+  and releases the license.
+
+## 19. Second run refused
+
+- [ ] `$SPARK run -y` in a directory with an active job is refused with a
+  message naming the job.
+- [ ] After a finished job, a new run moves the old `spark.log` to
+  `.spark/logs/<old job id>.log`.
+
+## 20. Artifacts and decisions for Phase 3
+
+As well as the §9 artifacts, please send:
+
+- [ ] `.spark/supervisor.log`, `.spark/state.json` and `spark.log` from the
+  stop (§14) and kill (§15) runs.
+- [ ] Should status polling be turned on (`status_poll` in `spark.ini`)?
+  It writes `file` to `d3kil` every N seconds, so that LS-DYNA writes
+  `status.out`. It is off until we confirm this is harmless on our version.
