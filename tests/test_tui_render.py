@@ -135,10 +135,13 @@ class Model(ViewCase):
 class Layout(ViewCase):
     def test_progress_tab(self):
         self.write_state()
+        jobstate.write_json(jobstate.path(self.dir, 'job.json'),
+                            {'job_id': 'J1', 'version_label': 'R14.2 single'})
         self.log(lines=1000)
         text = self.text(self.view())
+        self.assertIn('Version   R14.2 single (R14)  R14.2-53', text)
         for s in ('spark  J1', 'State     running', 'n005,n006  (64 ranks)',
-                  'R14  R14.2-53-g05f4004db4  Single precision (I4R4)',
+                  'R14.2-53-g05f4004db4  Single precision (I4R4)',
                   'of 6.500E-02', 'Cycle     5,494', 'ETA', 'left',
                   '40487 (SOL+487) x', '+ = LS-DYNA stopped printing',
                   's stop (sw1.)', 'K kill'):
@@ -165,6 +168,7 @@ class Layout(ViewCase):
         self.assertIn('finished: stopped (exit code 0)', text)
         self.assertIn('lstc_qkill 81492@n005.cae.local', text)
         self.assertNotIn('K kill', text)
+        self.assertNotIn('ETA', text)                # nothing left to estimate
         self.assertEqual(app.stop_popup(v).title, 'Job already finished')
         self.assertIsNone(app.kill_popup(v).action)
 

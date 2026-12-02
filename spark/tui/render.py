@@ -232,7 +232,9 @@ def progress_rows(view, now, width):
             st.get('host'), duration(now - (st.get('heartbeat') or now)))
     rows.append(_field('Nodes', [('%s  (%s ranks)%s' % (where, ranks or '?', sup), 'normal')]))
 
-    version = [conf.get('version') or view.job.get('version_label') or '?']
+    label = view.job.get('version_label')
+    key = conf.get('version')
+    version = ['%s (%s)' % (label, key) if label and key else (label or key or '?')]
     for key in ('Revision', 'Precision'):
         if p.banner.get(key):
             version.append(p.banner[key])
@@ -260,14 +262,15 @@ def progress_rows(view, now, width):
     rate = p.rate()
     rows.append(_field('Speed', [('--' if rate is None else
                                   '%s problem time per hour' % sci(rate * 3600), 'normal')]))
-    eta = p.eta()
-    eta_seg = [(duration(eta) + ' left' if eta is not None else '--', 'title')]
-    if eta is not None and p.stamp:
-        eta_seg.append(('  (measured, from %s)' % p.stamp[9:14], 'dim'))
-    est = view.dyna_estimate()
-    if est and view.active:
-        eta_seg.append(('   LS-DYNA estimate: %s (%s)' % (duration(est[0]), est[1]), 'dim'))
-    rows.append(_field('ETA', eta_seg))
+    if view.active:
+        eta = p.eta()
+        eta_seg = [(duration(eta) + ' left' if eta is not None else '--', 'title')]
+        if eta is not None and p.stamp:
+            eta_seg.append(('  (measured, from %s)' % p.stamp[9:14], 'dim'))
+        est = view.dyna_estimate()
+        if est:
+            eta_seg.append(('   LS-DYNA estimate: %s (%s)' % (duration(est[0]), est[1]), 'dim'))
+        rows.append(_field('ETA', eta_seg))
     el = view.elapsed(now)
     rows.append(_field('Elapsed', [('%s   started %s' % (
         duration(el), clock(st.get('started_at'))) if el is not None else '--', 'normal')]))

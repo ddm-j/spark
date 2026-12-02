@@ -52,6 +52,10 @@ class RealLogs(unittest.TestCase):
         self.assertEqual(p.ending, pd.ABORTED)
         texts = [e[1] for e in p.events]
         self.assertIn('Ctrl-C caught... cleaning up processes', texts)
+
+    def test_termination_event_is_readable(self):
+        p = progress('d3hsp.tail')
+        self.assertEqual(list(p.events)[-1][1], 'Normal termination')
         self.assertIsNone(p.rate())                 # only cycle 1 so far
         self.assertIsNone(p.eta())
 

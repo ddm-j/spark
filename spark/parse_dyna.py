@@ -200,11 +200,11 @@ class Progress(object):
         if NORMAL_RE.search(s):
             if self.ending == RUNNING:
                 self.ending = ENDED_NORMAL
-                self._note(s)
+                self._note('Normal termination')
             return
         if ERROR_RE.search(s):
             self.ending = ENDED_ERROR
-            self._note(s)
+            self._note('Error termination')
             return
         if 'Sending Ctrl-C to processes' in s:
             self.ctrl_c += 1
