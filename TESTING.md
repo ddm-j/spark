@@ -117,7 +117,9 @@ From the runs above, please send:
 - Install location: `/opt/spark` or a shared group directory? Also, where
   should the `/home/dmalechuk/LSTC/...` binaries live long-term? Only
   `versions.ini` would change.
-- Ctrl-C in the coming TUI: detach (job keeps running) or kill (rj habit)?
+- ~~Ctrl-C in the coming TUI~~ Decided: `q` (and Ctrl-C) close the TUI and the
+  job keeps running. Ending a job always goes through a confirmation popup.
+  Still open: what to call the `sw1.` action, and which key to use.
 - Restart: is `i=dyn.k r=d3dump01` together the intended restart mode for our decks?
 - Busy-node policy: keep "any `dyna` process = busy", or add per-node lock
   files to close the race between two users starting at once?
