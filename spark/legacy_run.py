@@ -26,7 +26,7 @@ import subprocess
 import sys
 import time
 
-from . import cfg, cleanup, cluster, command, license, preflight, registry, sitecfg
+from . import cfg, cleanup, cluster, command, defaults, license, preflight, registry, sitecfg
 from . import proc as procutil
 from ._compat import getcwd
 from .errors import ClusterError, SparkError
@@ -51,10 +51,10 @@ def physical_cwd():
     return os.path.realpath(getcwd())
 
 
-def prepare(cwd):
+def prepare(cwd, cfg_path=None):
     """Read runjob.cfg like v2.08 and check the run directory.  Raises a
     SparkError before anything is deleted or launched."""
-    conf = cfg.load_legacy(os.path.join(cwd, 'runjob.cfg'))
+    conf = cfg.load_legacy(cfg_path or os.path.join(cwd, 'runjob.cfg'))
     version = registry.load().get(conf.version)
     command.check_legacy_path(cwd)
     line = command.build_legacy_line(conf, version, cwd)
@@ -133,7 +133,12 @@ def run_foreground(argv, cwd):
 def run_compat(cwd=None, dry_run=False, busy_wait=sitecfg.BUSY_RETRY_SECONDS,
                out=sys.stdout):
     cwd = cwd or physical_cwd()
-    plan = prepare(cwd)
+    # unlike v2.08 ("runjob.cfg File Missing, Stopping!"), start from the default
+    copied = defaults.ensure_cfg(cwd, registry.load(), dry_run=dry_run)
+    if copied:
+        _say(out, 'spark: no runjob.cfg here; %s the default from %s'
+             % ('would copy' if dry_run else 'copied', copied))
+    plan = prepare(cwd, copied if dry_run else None)
     c = plan.conf
 
     _say(out, 'spark (runjob v2.08 compatible): %s' % _describe(plan))

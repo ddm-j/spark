@@ -314,11 +314,46 @@ class Detached(unittest.TestCase):
         self.assertIn('cleanup would delete 1 entries:\n  d3plot01\n', res.out)
         self.assertIsNone(jobstate.read_state(self.run_dir))
 
-    def test_defaults_fill_missing_runjob_cfg(self):
-        os.remove(os.path.join(self.run_dir, 'runjob.cfg'))
+    def test_missing_runjob_cfg_gets_the_default(self):
+        cfg_path = os.path.join(self.run_dir, 'runjob.cfg')
+        os.remove(cfg_path)
+        default = os.path.join(self.site, 'defaults.cfg')
+        res = self.spark('run', '-y', '-n')               # dry run: nothing copied
+        self.assertEqual(res.rc, 0, res)
+        self.assertIn('no runjob.cfg here; would copy the default from %s' % default, res.out)
+        self.assertNotIn('comes from', res.out)
+        self.assertFalse(os.path.exists(cfg_path))
         res = self.spark('run', '-y')
         self.assertEqual(res.rc, 0, res)
-        self.assertIn('nodes = [5, 6] comes from $SPARK_DYNA_HOME/defaults.cfg', res.out)
+        self.assertIn('no runjob.cfg here; copied the default from %s' % default, res.out)
+        self.assertEqual(helpers.read(cfg_path), helpers.read(default))   # byte for byte
+
+    def test_default_cfg_setting(self):
+        os.remove(os.path.join(self.run_dir, 'runjob.cfg'))
+        mine = os.path.join(self.tmp, 'team.cfg')
+        helpers.write(mine, helpers.example_cfg().replace('memory: 500', 'memory: 800'))
+        helpers.write(os.path.join(self.site, 'spark.ini'),
+                      FAST_SETTINGS + '\n[run]\ndefault_cfg = ../team.cfg\n')
+        res = self.spark('run', '-y', '-n')
+        self.assertEqual(res.rc, 0, res)
+        self.assertIn('would copy the default from %s' % mine, res.out)
+        self.assertIn('memory=800M', res.out)
+
+    def test_broken_default_is_refused(self):
+        os.remove(os.path.join(self.run_dir, 'runjob.cfg'))
+        helpers.write(os.path.join(self.site, 'defaults.cfg'), 'nodes: 5\nmemory: 500\n')
+        res = self.spark('run', '-y')
+        self.assertEqual(res.rc, 1, res)
+        self.assertIn('the default runjob.cfg %s' % os.path.join(self.site, 'defaults.cfg'),
+                      res.err)
+        self.assertFalse(os.path.exists(os.path.join(self.run_dir, 'runjob.cfg')))
+
+    def test_no_deck_no_copy(self):
+        os.remove(os.path.join(self.run_dir, 'runjob.cfg'))
+        os.remove(os.path.join(self.run_dir, 'dyn.k'))
+        res = self.spark('run', '-y')
+        self.assertEqual(res.rc, 1, res)
+        self.assertIn('no dyn.k and no runjob.cfg', res.err)
         self.assertFalse(os.path.exists(os.path.join(self.run_dir, 'runjob.cfg')))
 
 

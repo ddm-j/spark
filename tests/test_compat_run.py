@@ -177,7 +177,7 @@ class CompatRun(unittest.TestCase):
              'memory is -5'),
             (example, (), 'dyn.k not found'),
             (example.replace('restart: N', 'restart: Y'), ('dyn.k',), 'd3dump01 not found'),
-            (None, ('dyn.k',), 'runjob.cfg File Missing, Stopping!'),
+            (None, (), 'no dyn.k and no runjob.cfg'),   # nothing copied either
         ]
         for i, (text, files, msg) in enumerate(cases):
             run = os.path.join(self.tmp, 'case%d' % i)

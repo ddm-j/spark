@@ -8,7 +8,7 @@ import unittest
 
 from tests import helpers
 
-from spark import cfg, cleanup, command, registry
+from spark import cfg, cleanup, command, registry, sitecfg
 from spark.errors import ConfigError, LegacyUndefined, PreflightError, RegistryError
 
 SITE_VERSIONS = os.path.join(helpers.REPO, 'site', 'versions.ini')
@@ -83,22 +83,27 @@ class Layering(unittest.TestCase):
                         self.reg)
         self.assertIn('1200d', ctx.exception.message)
 
-    def test_load_layered_uses_site_defaults(self):
+    def test_load_layered_uses_the_default_cfg(self):
         with helpers.TempDir() as tmp:
             old = os.environ.get('HOME')
-            os.environ['HOME'] = tmp                 # no ~/.spark/defaults.cfg
+            os.environ['HOME'] = tmp                 # no ~/.spark/spark.ini
             try:
+                site_default = 'default runjob.cfg %s' % sitecfg.site_file('defaults.cfg')
                 helpers.write(os.path.join(tmp, 'runjob.cfg'), 'memory: 64\n')
                 conf, prov = cfg.load_layered(os.path.join(tmp, 'runjob.cfg'), self.reg)
                 self.assertEqual(conf.memory, 64)
                 self.assertEqual(conf.nodes, [5, 6])
-                self.assertEqual(prov['nodes'], '$SPARK_DYNA_HOME/defaults.cfg')
+                self.assertEqual(prov['nodes'], site_default)
 
+                # a user's own default_cfg wins over the site one
+                mine = os.path.join(tmp, 'my.cfg')
+                helpers.write(mine, helpers.example_cfg().replace('nodes: 5 6', 'nodes: 9'))
                 os.mkdir(os.path.join(tmp, '.spark'))
-                helpers.write(os.path.join(tmp, '.spark', 'defaults.cfg'), 'nodes: 9\n')
+                helpers.write(os.path.join(tmp, '.spark', 'spark.ini'),
+                              '[run]\ndefault_cfg = ~/my.cfg\n')
                 conf, prov = cfg.load_layered(os.path.join(tmp, 'nope.cfg'), self.reg)
                 self.assertEqual((conf.nodes, conf.memory), ([9], 500))
-                self.assertEqual(prov['nodes'], '~/.spark/defaults.cfg')
+                self.assertEqual(prov['nodes'], 'default runjob.cfg %s' % mine)
             finally:
                 os.environ['HOME'] = old
 

@@ -6,7 +6,7 @@ import argparse
 import os
 import sys
 
-from . import (__version__, cfg, command, control, follow, launch, legacy_run, registry,
+from . import (__version__, cfg, command, control, defaults, follow, launch, legacy_run, registry,
                sitecfg, supervisor)
 from .errors import ConfigError, SparkError
 
@@ -84,6 +84,11 @@ def cmd_check(args):
     out = sys.stdout
     path = os.path.abspath(args.cfg)
     reg = registry.load()
+    if not os.path.exists(path) and os.path.basename(path) == 'runjob.cfg':
+        default, _ = defaults.default_cfg()
+        out.write('no runjob.cfg here; spark run would copy the default from %s\n'
+                  % default)
+        path = default
     out.write('file: %s\n\n' % path)
 
     legacy, legacy_err = None, None

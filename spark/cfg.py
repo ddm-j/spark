@@ -319,9 +319,11 @@ BUILTIN_DEFAULTS = {'infmak': False, 'restart': False, 'cleand': True}
 
 
 def default_layers():
-    """Defaults files, highest priority first: [(label, path)]."""
-    return [('~/.spark/defaults.cfg', sitecfg.user_file('defaults.cfg')),
-            ('$SPARK_DYNA_HOME/defaults.cfg', sitecfg.site_file('defaults.cfg'))]
+    """Defaults files, highest priority first: [(label, path)].  There is one:
+    the default runjob.cfg (see spark.defaults)."""
+    from .defaults import default_cfg
+    path, _ = default_cfg()
+    return [('default runjob.cfg %s' % path, path)]
 
 
 def resolve(layers, registry=None):
@@ -348,7 +350,7 @@ def resolve(layers, registry=None):
 
 
 def load_layered(cfg_path, registry=None):
-    """./runjob.cfg (if present) > user defaults > site defaults > built-in."""
+    """./runjob.cfg (if present) > the default runjob.cfg > built-in."""
     layers = []
     if cfg_path and os.path.isfile(cfg_path):
         layers.append((cfg_path, load_strict(cfg_path)[0]))

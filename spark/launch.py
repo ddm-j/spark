@@ -12,7 +12,7 @@ import shutil
 import sys
 import time
 
-from . import (cfg, cleanup, cluster, command, follow, jobstate, preflight, registry,
+from . import (cfg, cleanup, cluster, command, defaults, follow, jobstate, preflight, registry,
                sitecfg, supervisor)
 from .errors import ClusterError, ConfigError, SparkError
 
@@ -30,9 +30,11 @@ class Plan(object):
         self.warnings = warnings
 
 
-def prepare(cwd):
+def prepare(cwd, cfg_path=None):
+    """cfg_path: read this instead of ./runjob.cfg (a dry run in a directory
+    without one reads the default it would copy)."""
     reg = registry.load()
-    cfg_path = os.path.join(cwd, 'runjob.cfg')
+    cfg_path = cfg_path or os.path.join(cwd, 'runjob.cfg')
     conf, prov = cfg.load_layered(cfg_path, reg)
     version = reg.get(conf.version)
     command.check_legacy_path(cwd)
@@ -90,7 +92,9 @@ def _rotate_log(cwd, state):
 
 def start(cwd, dry_run=False, detach=False, out=sys.stdout, attach=None):
     check_no_active_job(cwd)
-    plan = prepare(cwd)
+    copied = defaults.ensure_cfg(cwd, registry.load(), dry_run=dry_run)
+    say_copied(out, copied, dry_run)
+    plan = prepare(cwd, copied if dry_run else None)
     c = plan.conf
     hosts = ','.join(sitecfg.hostname(n) for n in c.nodes)
     _say(out, 'spark: %s on %s (%d ranks), %d Mwords%s%s'
@@ -168,6 +172,12 @@ def start(cwd, dry_run=False, detach=False, out=sys.stdout, attach=None):
     attach = attach or (lambda run_dir, out, from_start:
                         follow.follow(run_dir, out=out, from_start=from_start))
     return attach(cwd, out, True)
+
+
+def say_copied(out, copied, dry_run):
+    if copied:
+        _say(out, 'spark: no runjob.cfg here; %s the default from %s'
+             % ('would copy' if dry_run else 'copied', copied))
 
 
 def _handshake(cwd, job_id):
