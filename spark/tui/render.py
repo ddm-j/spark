@@ -364,7 +364,12 @@ def screen(view, ui, width, height, now=None):
 # ---------------------------------------------------------------------------
 
 def popup_rows(popup, width):
-    inner = min(width - 4, max(len(popup.title) + 4, max(len(l) for l in popup.lines) + 2, 30))
+    if popup.action:
+        keys = ' y = %s     any other key = %s' % (popup.yes, popup.no)
+    else:
+        keys = ' any key = close'
+    inner = min(width - 4, max(len(popup.title) + 4, max(len(l) for l in popup.lines) + 2,
+                               len(keys) + 1, 30))
     edge = [('+' + '-' * inner + '+', popup.style)]
     rows = [edge,
             [('|', popup.style), (' ' + popup.title.ljust(inner - 1)[:inner - 1], 'title'),
@@ -373,10 +378,6 @@ def popup_rows(popup, width):
     for line in popup.lines:
         rows.append([('|', popup.style), ((' ' + line).ljust(inner)[:inner], 'normal'),
                      ('|', popup.style)])
-    if popup.action:
-        keys = ' y = %s     any other key = %s' % (popup.yes, popup.no)
-    else:
-        keys = ' any key = close'
     rows.append([('|' + ' ' * inner + '|', popup.style)])
     rows.append([('|', popup.style), (keys.ljust(inner)[:inner], 'key'), ('|', popup.style)])
     rows.append(edge)

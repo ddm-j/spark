@@ -232,11 +232,12 @@ class Cli(unittest.TestCase):
     def tearDown(self):
         self.tmp_ctx.__exit__(None, None, None)
 
-    def test_run_requires_yes_until_the_form_exists(self):
-        for args in (['run'], ['run', '--compat']):
-            res = helpers.run_spark(args, self.tmp, self.env)
-            self.assertEqual(res.rc, 1)
-            self.assertIn('config form is not available yet', res.err)
+    def test_form_needs_a_terminal(self):
+        res = helpers.run_spark(['run'], self.tmp, self.env)
+        self.assertEqual(res.rc, 1)
+        self.assertIn('the config form needs a terminal', res.err)
+        res = helpers.run_spark(['run', '--compat'], self.tmp, self.env)
+        self.assertIn('--compat has no config form', res.err)
         res = helpers.run_spark(['run', '--compat', '-y', '-d'], self.tmp, self.env)
         self.assertIn('--detach cannot be combined with --compat', res.err)
 

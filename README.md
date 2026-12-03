@@ -6,8 +6,8 @@ replace it. The two tools share only `runjob.cfg`, and spark never modifies
 rj's binary or files. See [docs/KICKOFF.md](docs/KICKOFF.md) for the full
 brief.
 
-**Status: Phase 3 (job view).** Phase 1 added the core library and compat
-mode, and Phase 2 detached runs. The config form (Phase 4) is still to come.
+**Status: Phase 4 (config form).** Phase 1 added the core library and compat
+mode, Phase 2 detached runs, Phase 3 the job view.
 
 ## Requirements
 
@@ -18,7 +18,8 @@ mode, and Phase 2 detached runs. The config form (Phase 4) is still to come.
 ## Usage
 
 ```bash
-bin/spark run -y              # detached run under a supervisor; opens the job view
+bin/spark run                 # config form, then save runjob.cfg and run (see below)
+bin/spark run -y              # detached run with runjob.cfg as is; opens the job view
 bin/spark run -y -d           # same, but return immediately
 bin/spark run -y -n           # dry run: command, node status, exact cleanup list
 bin/spark attach [dir]        # open the job view (q quits; the job keeps running)
@@ -32,10 +33,65 @@ bin/spark check               # how rj and spark each read ./runjob.cfg
 bin/spark versions -v         # LS-DYNA versions in the registry
 ```
 
+### No runjob.cfg yet
+
+If the run directory has `dyn.k` but no `runjob.cfg`, spark starts from the
+**default runjob.cfg** (see [Site configuration](#site-configuration)):
+`spark run -y` and `spark run --compat -y` copy it in (a dry run only says
+it would), and the form starts from it and writes `runjob.cfg` when you
+save. Without `dyn.k` nothing is copied and spark stops. rj itself stops
+when `runjob.cfg` is missing.
+
+### Config form (`spark run`)
+
+Plain `spark run` on a terminal opens a form with the six `runjob.cfg`
+settings, shown with what they mean on this cluster:
+
+```
+ spark run  /home/user/jobs/crash01
+ Nodes     >[x] n005  free
+            [x] n006  busy: ls-dyna_mpp_s_R14 (pid 81492)
+            [ ] n007  unreachable: no answer within 20 s
+            ...
+             checked 14:02:11   (r = check again)   2 nodes, 64 ranks
+ Version    1420s    14.2.0 single
+ Memory     500 Mwords   = 2.0 GB per rank, 64 GB per node (single)
+ Infmak     [ ] no infmak file
+ Restart    [ ] new run  (no d3dump01 here)
+ Clean      [x] deletes 4: d3hsp d3plot d3plot01 glstat
+ Command    mpirun -r ssh -genv I_MPI_DYNAMIC_CONNECTION=0 -hosts n005,n006 ...
+```
+
+| Key | Action |
+|---|---|
+| Up / Down | Move between rows |
+| Space | Change the row: tick a node or flag, open the version list |
+| Left / Right | Previous / next version (on the Version row) |
+| digits, Backspace | Memory in megawords (on the Memory row) |
+| Enter | Save `runjob.cfg` and run (the job view opens, as with `run -y`) |
+| `w` | Save `runjob.cfg` only |
+| `q` / Esc | Quit without saving (asks first if anything changed) |
+| `r` | Check the nodes again (otherwise every 15 s) |
+
+- **Nodes** are checked over ssh while the form is open. An unreachable
+  node must be deselected before running; a busy one asks for confirmation
+  (the job then waits for it, and `s` in the job view cancels).
+- **Memory** shows the GB per rank and per node (32 ranks) for the
+  version's precision.
+- **Restart** can only be ticked when `d3dump01` exists. **Clean** lists
+  exactly what would be deleted, and says when a restart skips it.
+- **Command** is the exact mpirun line that will run.
+- **Saving** changes only the keyword lines (`nodes: 5 6`, ...); comments
+  and layout stay. The result is re-read with rj's rules and spark's and
+  must give exactly the values in the form, so rj keeps working with it
+  (checked against the compiled runjob v2.08 on all 82 recorded edge
+  cases). The previous file is kept in `.spark/runjob.cfg.bak`.
+- Without a terminal, `spark run` stops and points to `spark run -y`.
+
 ### Detached runs (`spark run -y`)
 
 - **Config and checks.** spark reads `runjob.cfg` with the strict parser.
-  Keys missing from it come from the defaults files. It then checks
+  Keys missing from it come from the default runjob.cfg. It then checks
   everything: nodes, version, `dyn.k`, the restart dump, and the path.
 - **Launch.** It hands the job to a **supervisor** that runs in its own
   session with no terminal. Closing the terminal, losing ssh, or quitting
@@ -108,6 +164,7 @@ early, or runs something it shouldn't (KICKOFF.md §3.5):
 | Command file | `./appfile`, run via `/bin/sh` | `.spark/appfile`, run without a shell |
 | `kill_by_pid` left over from an earlier run | executed | ignored (freshness check) |
 | `kill_by_pid` in an unexpected format | `lstc_qkill` with a garbage target | skipped, with the line shown |
+| `runjob.cfg` missing (but `dyn.k` there) | stops | copies the default runjob.cfg in |
 
 ## Site configuration
 
@@ -118,14 +175,25 @@ uses the `site/` directory of this checkout.
 | File | Purpose |
 |---|---|
 | `$SPARK_DYNA_HOME/versions.ini` | version key → binary directory, name, extra args (the v2.08 table, as data) |
-| `$SPARK_DYNA_HOME/defaults.cfg` | site defaults (runjob.cfg format) |
-| `~/.spark/defaults.cfg` | per-user defaults; these override the site defaults |
-| `$SPARK_DYNA_HOME/spark.ini` | supervisor settings: heartbeat, kill grace, status polling (off), busy retry |
+| `$SPARK_DYNA_HOME/defaults.cfg` | the default runjob.cfg, unless `default_cfg` points elsewhere |
+| `$SPARK_DYNA_HOME/spark.ini` | supervisor settings (heartbeat, kill grace, status polling (off), busy retry) and `[run] default_cfg` |
 | `~/.spark/spark.ini` | per-user overrides of `spark.ini` |
 
-`runjob.cfg` in the run directory takes priority over both defaults files.
-The defaults files only fill in keys it leaves out. Detached runs and
-`spark check` use these layered defaults. Compat mode reads `./runjob.cfg`
+**The default runjob.cfg** is what a run directory without `runjob.cfg`
+starts from. Point to it in `spark.ini`, for the site or for yourself:
+
+```ini
+[run]
+default_cfg = /path/to/team/runjob.cfg   ; ~ and $VARS work; relative = next to this spark.ini
+```
+
+`~/.spark/spark.ini` wins over the site file; with neither set,
+`$SPARK_DYNA_HOME/defaults.cfg` is used. The file must be a complete
+runjob.cfg that rj and spark read the same way, since the copy is used by
+both; spark refuses one that is not (`spark check /path/to/it` shows why).
+
+For detached runs and `spark check`, keys missing from `./runjob.cfg` are
+filled in from the default runjob.cfg. Compat mode reads `./runjob.cfg`
 alone, exactly as v2.08 does.
 
 ## Layout
@@ -138,7 +206,9 @@ spark/                 cfg.py (legacy + strict parsers), fortran.py (gfortran re
                        jobstate.py (detached runs), control.py (ls/stop/kill),
                        parse_dyna.py (LS-DYNA output), follow.py (plain attach),
                        cli.py, proc.py, sitecfg.py
-spark/tui/             job view: model.py (what), render.py (layout), app.py (curses)
+                       defaults.py (default runjob.cfg), cfgwrite.py (saving runjob.cfg)
+spark/tui/             job view: model.py (what), render.py (layout), app.py (curses);
+                       form.py (config form)
 site/                  default SPARK_DYNA_HOME (versions.ini, defaults.cfg, spark.ini)
 legacy/                runjob.f v2.08 + example runjob.cfg (reference only, untouched)
 tests/                 unit, golden, behaviour and TUI tests; stubs/ = fake cluster
@@ -154,6 +224,7 @@ tests/run_tests.sh               # Python 2.7.5 (CentOS 7 container) + Python 3
 tests/run_tests.sh local         # with the local `python` (e.g. on the head node)
 tests/run_tests.sh tui           # job view in tmux, under Python 2.7.5 and 3
 tests/demo.py --replay           # try the job view: fake job, fake cluster, no LS-DYNA
+tests/demo.py --form             # the same, through the config form
 tests/demo.py kill -y            # ...and any spark command against that demo job
 python3 tests/tools/make_golden.py        # re-record golden files from legacy/runjob.f
 python3 tests/tools/fuzz_compat.py 5000   # differential fuzz vs the real binary

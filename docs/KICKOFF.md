@@ -123,7 +123,7 @@ There are 39 keys mapped to a binary directory plus a binary name. `tests/golden
 
 ```
 spark run [-y] [--compat]
-   ├─ load config: ./runjob.cfg  >  ~/.spark/defaults.cfg  >  $SPARK_DYNA_HOME/defaults.cfg
+   ├─ load config: ./runjob.cfg  >  the default runjob.cfg ([run] default_cfg, else $SPARK_DYNA_HOME/defaults.cfg)
    ├─ config form (skipped with -y) ─► write ./runjob.cfg (legacy v2.08 layout)
    ├─ preflight: node busy/down status, version registry, dyn.k exists, path sanity
    ├─ clean (exact file list, shown in the form before deletion)

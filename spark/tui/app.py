@@ -134,6 +134,102 @@ class Action(threading.Thread):
 
 
 # ---------------------------------------------------------------------------
+# curses helpers (shared with the config form)
+# ---------------------------------------------------------------------------
+
+def init_screen(scr):
+    """Cursor off, keypad on, colours; returns {style name: curses attr}."""
+    import curses
+    try:
+        curses.curs_set(0)
+    except curses.error:
+        pass
+    scr.keypad(True)
+    scr.timeout(TICK_MS)
+    color = {}
+    if curses.has_colors():
+        curses.start_color()
+        bg = -1
+        try:
+            curses.use_default_colors()
+        except curses.error:
+            bg = curses.COLOR_BLACK
+        for i, (name, fg) in enumerate((('green', curses.COLOR_GREEN),
+                                        ('yellow', curses.COLOR_YELLOW),
+                                        ('red', curses.COLOR_RED),
+                                        ('cyan', curses.COLOR_CYAN)), 1):
+            curses.init_pair(i, fg, bg)
+            color[name] = curses.color_pair(i)
+    dim = getattr(curses, 'A_DIM', 0)
+    return {
+        'normal': curses.A_NORMAL,
+        'title': curses.A_BOLD,
+        'good': color.get('green', curses.A_BOLD),
+        'warn': color.get('yellow', curses.A_BOLD) | curses.A_BOLD,
+        'bad': color.get('red', curses.A_BOLD) | curses.A_BOLD,
+        'dim': color.get('cyan', dim) if color else dim,
+        'bar': curses.A_REVERSE,
+        'tab_on': curses.A_BOLD,
+        'key': curses.A_REVERSE | curses.A_BOLD,
+        'focus': curses.A_REVERSE,
+    }
+
+
+def _size(scr):
+    height, width = scr.getmaxyx()
+    return width, height
+
+
+def paint(scr, rows, attrs):
+    """Draw rows of (text, style) segments."""
+    import curses
+    width, height = _size(scr)
+    scr.erase()
+    for y, row in enumerate(rows[:height]):
+        x = 0
+        for text, style in row:
+            if not text or x >= width:
+                continue
+            text = text[:width - x]
+            try:
+                scr.addstr(y, x, text.encode('ascii', 'replace') if PY2 else text,
+                           attrs.get(style, 0))
+            except curses.error:          # the bottom-right cell
+                pass
+            x += len(text)
+    scr.refresh()
+
+
+# Home/End escape sequences that terminfo often does not describe (tmux,
+# screen, PuTTY, rxvt): ESC [1~ ESC [7~ ESC [H ESC OH / ESC [4~ ESC [8~ ESC [F ESC OF
+ESCAPES_HOME = ('[1~', '[7~', '[H', 'OH')
+ESCAPES_END = ('[4~', '[8~', '[F', 'OF')
+
+
+def read_escape(scr):
+    """After getch() returned ESC: KEY_HOME / KEY_END for the sequences
+    above, 27 for a bare ESC, -2 for anything else."""
+    import curses
+    seq = ''
+    scr.timeout(30)
+    try:
+        while len(seq) < 6:
+            c = scr.getch()
+            if c == -1:
+                break
+            seq += chr(c) if 0 <= c < 256 else ''
+            if seq[-1:].isalpha() or seq[-1:] == '~':
+                break
+    finally:
+        scr.timeout(TICK_MS)
+    if seq in ESCAPES_HOME:
+        return curses.KEY_HOME
+    if seq in ESCAPES_END:
+        return curses.KEY_END
+    return 27 if not seq else -2          # bare ESC / unknown sequence
+
+
+# ---------------------------------------------------------------------------
 # curses
 # ---------------------------------------------------------------------------
 
@@ -147,58 +243,10 @@ class App(object):
         self.attrs = {}
 
     def _setup(self, scr):
-        import curses
-        try:
-            curses.curs_set(0)
-        except curses.error:
-            pass
-        scr.keypad(True)
-        scr.timeout(TICK_MS)
-        color = {}
-        if curses.has_colors():
-            curses.start_color()
-            bg = -1
-            try:
-                curses.use_default_colors()
-            except curses.error:
-                bg = curses.COLOR_BLACK
-            for i, (name, fg) in enumerate((('green', curses.COLOR_GREEN),
-                                            ('yellow', curses.COLOR_YELLOW),
-                                            ('red', curses.COLOR_RED),
-                                            ('cyan', curses.COLOR_CYAN)), 1):
-                curses.init_pair(i, fg, bg)
-                color[name] = curses.color_pair(i)
-        dim = getattr(curses, 'A_DIM', 0)
-        self.attrs = {
-            'normal': curses.A_NORMAL,
-            'title': curses.A_BOLD,
-            'good': color.get('green', curses.A_BOLD),
-            'warn': color.get('yellow', curses.A_BOLD) | curses.A_BOLD,
-            'bad': color.get('red', curses.A_BOLD) | curses.A_BOLD,
-            'dim': color.get('cyan', dim) if color else dim,
-            'bar': curses.A_REVERSE,
-            'tab_on': curses.A_BOLD,
-            'key': curses.A_REVERSE | curses.A_BOLD,
-        }
+        self.attrs = init_screen(scr)
 
     def draw(self, scr):
-        import curses
-        height, width = scr.getmaxyx()
-        rows = render.screen(self.view, self.ui, width, height)
-        scr.erase()
-        for y, row in enumerate(rows[:height]):
-            x = 0
-            for text, style in row:
-                if not text or x >= width:
-                    continue
-                text = text[:width - x]
-                try:
-                    scr.addstr(y, x, text.encode('ascii', 'replace') if PY2 else text,
-                               self.attrs.get(style, 0))
-                except curses.error:          # the bottom-right cell
-                    pass
-                x += len(text)
-        scr.refresh()
+        paint(scr, render.screen(self.view, self.ui, *_size(scr)), self.attrs)
 
     def main(self, scr):
         import curses
@@ -229,30 +277,8 @@ class App(object):
             self.view.refresh()
             dirty = True
 
-    # Home/End escape sequences that terminfo often does not describe (tmux,
-    # screen, PuTTY, rxvt): ESC [1~ ESC [7~ ESC [H ESC OH / ESC [4~ ESC [8~ ESC [F ESC OF
-    ESCAPES_HOME = ('[1~', '[7~', '[H', 'OH')
-    ESCAPES_END = ('[4~', '[8~', '[F', 'OF')
-
     def _escape(self, scr):
-        import curses
-        seq = ''
-        scr.timeout(30)
-        try:
-            while len(seq) < 6:
-                c = scr.getch()
-                if c == -1:
-                    break
-                seq += chr(c) if 0 <= c < 256 else ''
-                if seq[-1:].isalpha() or seq[-1:] == '~':
-                    break
-        finally:
-            scr.timeout(TICK_MS)
-        if seq in self.ESCAPES_HOME:
-            return curses.KEY_HOME
-        if seq in self.ESCAPES_END:
-            return curses.KEY_END
-        return 27 if not seq else -2          # bare ESC / unknown sequence
+        return read_escape(scr)
 
     def key(self, ch):
         import curses

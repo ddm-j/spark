@@ -21,7 +21,7 @@ import unittest
 from tests import helpers
 from tests.test_detached import FAST_SETTINGS
 
-from spark import jobstate
+from spark import cfg, jobstate, registry
 from spark._compat import shell_quote
 
 TMUX = shutil.which('tmux') if hasattr(shutil, 'which') else None
@@ -264,6 +264,66 @@ class Tui(unittest.TestCase):
         self.keys(pane, 'y')
         self.wait_screen(pane, 'finished: cancelled')
         self.assertFalse(os.path.exists(os.path.join(self.run_dir, 'kill_by_pid')))
+
+    # -- the config form ------------------------------------------------------
+    def test_form_edit_save_and_run(self):
+        pane = self.open_pane('run', SPARK_STUB_DYNA_STEPS='600', SPARK_STUB_DYNA_PACE='0.1')
+        self.wait_screen(pane, 'spark run  ' + self.run_dir)
+        self.wait_screen(pane, '[x] n005  free')               # live node check
+        self.wait_screen(pane, '[ ] n012  free')
+        self.keys(pane, 'Down', 'Down', 'Space')               # + n007
+        self.wait_screen(pane, '3 nodes, 96 ranks')
+        self.keys(pane, *(['Down'] * 7))                        # Memory
+        self.keys(pane, 'BSpace', 'BSpace', 'BSpace', '2', '5', '0')
+        self.wait_screen(pane, '250_ Mwords')
+        self.wait_screen(pane, '-hosts n005,n006,n007')
+        self.keys(pane, 'Up', 'Space')                          # version list
+        self.wait_screen(pane, 'LS-DYNA version')
+        self.keys(pane, 'Down', 'Enter')
+        self.wait_screen(pane, 'LS-DYNA version', absent=True)
+        self.keys(pane, 'Enter')                                # save and run
+        self.wait_screen(pane, 'State     running')
+        self.wait_screen(pane, 'n005,n006,n007  (96 ranks)')
+        path = os.path.join(self.run_dir, 'runjob.cfg')
+        legacy = cfg.load_legacy(path)
+        self.assertEqual((legacy.nodes, legacy.memory), ([5, 6, 7], 250))
+        keys = registry.load().keys()
+        self.assertEqual(legacy.version, keys[keys.index('1420s') + 1])
+        self.assertEqual(cfg.load_strict(path)[0]['memory'], 250)
+        self.assertEqual(helpers.read(jobstate.path(self.run_dir, 'runjob.cfg.bak')),
+                         helpers.example_cfg())
+        self.keys(pane, 'q')
+        self.wait_screen(pane, '[exit 0]')
+        self.assertIn('saved runjob.cfg', self.screen(pane))
+
+    def test_form_busy_node_confirm_and_quit(self):
+        busy = os.path.join(self.tmp, 'busy')
+        helpers.write(busy, '')
+        pane = self.open_pane('run', SPARK_STUB_BUSY='n006', SPARK_STUB_BUSY_WHILE=busy)
+        self.wait_screen(pane, '[x] n006  busy: ls-dyna')
+        self.keys(pane, 'Enter')
+        self.wait_screen(pane, 'Busy node selected')
+        self.keys(pane, 'n')
+        self.wait_screen(pane, 'Busy node selected', absent=True)
+        self.keys(pane, 'Space')                                # drop n005: now changed
+        self.keys(pane, 'q')
+        self.wait_screen(pane, 'Quit without saving?')
+        self.keys(pane, 'y')
+        self.wait_screen(pane, '[exit 0]')
+        self.assertIn('nothing saved', self.screen(pane))
+        self.assertEqual(helpers.read(os.path.join(self.run_dir, 'runjob.cfg')),
+                         helpers.example_cfg())
+        self.assertIsNone(jobstate.read_state(self.run_dir))
+
+    def test_form_without_runjob_cfg_saves_the_default(self):
+        os.remove(os.path.join(self.run_dir, 'runjob.cfg'))
+        pane = self.open_pane('run')
+        self.wait_screen(pane, 'starting from the default')
+        self.keys(pane, 'w')
+        self.wait_screen(pane, '[exit 0]')
+        self.assertIn('created runjob.cfg from the default', self.screen(pane))
+        self.assertEqual(cfg.load_legacy(os.path.join(self.run_dir, 'runjob.cfg')),
+                         cfg.load_legacy(os.path.join(self.site, 'defaults.cfg')))
 
     def test_replay_of_real_log(self):
         log = os.path.join(helpers.HERE, 'artifacts', 'r14_2', 'stdout_sw1_stop.log')

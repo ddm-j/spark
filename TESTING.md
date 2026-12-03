@@ -303,3 +303,67 @@ $SPARK run -y                  # opens the job view straight away
 - [ ] Anything missing or noisy on the Progress tab?
 - [ ] Is 50x12 enough as the minimum size, and does the layout use a wide
   terminal well?
+
+# Phase 4 cluster checklist (config form)
+
+Same checkout and `$SPARK` as before, from your usual terminal.
+
+## 26. Test suite and the demo
+
+```bash
+tests/run_tests.sh local       # expect "OK"
+tests/demo.py --form           # the form on the fake cluster, then the job view
+```
+
+- [ ] The form draws correctly; Up/Down, Space, Left/Right, digits and
+  Backspace work. Enter runs the demo job and opens the job view.
+
+## 27. The default runjob.cfg
+
+Put the team default somewhere everyone can read it, and point to it:
+
+```ini
+; $SPARK_DYNA_HOME/spark.ini (everyone) or ~/.spark/spark.ini (just you)
+[run]
+default_cfg = /path/to/default/runjob.cfg
+```
+
+```bash
+mkdir /tmp/sparktest && cd /tmp/sparktest && touch dyn.k
+$SPARK check                   # "no runjob.cfg here; spark run would copy the default from ..."
+$SPARK run -y -n               # dry run: "would copy", nothing copied
+rm dyn.k && $SPARK run -y -n   # refused: no dyn.k and no runjob.cfg
+```
+
+- [ ] `spark check` shows rj and spark reading the default identically.
+- [ ] The dry run names the right file and copies nothing.
+
+## 28. Form on a real run directory
+
+In a copy of a real job directory (with its `runjob.cfg`):
+
+```bash
+$SPARK run
+```
+
+- [ ] The nodes show `free` / `busy: <process>` within a few seconds, and
+  match what you know is running. `r` re-checks.
+- [ ] The version list (Space on Version) has every version; the labels
+  make sense.
+- [ ] The GB per rank and per node look right for single and double.
+- [ ] The Clean list is exactly what you expect rj's cleanjob to remove (and
+  nothing of yours).
+- [ ] The Command line matches what rj would run (`spark check` prints rj's).
+- [ ] Change a node and the memory, then `w`. Then:
+  - `diff .spark/runjob.cfg.bak runjob.cfg` shows only the changed keyword
+    lines;
+  - **`rj` runs with the saved file** exactly as configured (the key check:
+    the saved file must keep working with the old tool).
+- [ ] `q` after a change asks first; `y` leaves `runjob.cfg` untouched.
+- [ ] Enter starts the run and opens the job view, as `spark run -y` does.
+- [ ] With a node busy, Enter asks first; the job then waits for it.
+
+## 29. Feedback
+
+- [ ] Anything you would want in the form that is missing (e.g. a
+  per-node RAM check, remembering the last version used)?

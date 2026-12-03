@@ -36,17 +36,24 @@ def _run_dir(arg):
 
 
 def cmd_run(args):
-    if not args.yes:
-        raise SparkError('the pre-launch config form is not available yet',
-                         hint='Use "spark run -y" (detached) or "spark run --compat -y" '
-                              '(exactly like rj) to launch with runjob.cfg as is.')
+    cwd = legacy_run.physical_cwd()
     if args.compat:
+        if not (args.yes or args.dry_run):
+            raise SparkError('--compat has no config form (rj has none)',
+                             hint='Use "spark run --compat -y" to run exactly like rj, or '
+                                  '"spark run" for the form.')
         if args.detach:
             raise SparkError('--detach cannot be combined with --compat '
                              '(compat mode runs in the foreground, like rj)')
         return legacy_run.run_compat(dry_run=args.dry_run, busy_wait=args.busy_wait)
-    return launch.start(legacy_run.physical_cwd(), dry_run=args.dry_run,
-                        detach=args.detach, attach=_attach_fn(args.plain))
+    if args.yes or args.dry_run:
+        return launch.start(cwd, dry_run=args.dry_run, detach=args.detach,
+                            attach=_attach_fn(args.plain))
+    from .tui import app, form
+    if not app.available():
+        raise SparkError('the config form needs a terminal',
+                         hint='Use "spark run -y" to launch with runjob.cfg as is.')
+    return form.open_form(cwd, detach=args.detach, attach=_attach_fn(args.plain))
 
 
 def _attach_fn(plain):

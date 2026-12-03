@@ -8,6 +8,7 @@
     tests/demo.py --busy 20        n006 is "busy" for 20 s first (try s = cancel)
     tests/demo.py --pace 0.2       seconds per cycle line (default 0.5)
     tests/demo.py --steps 600      cycle lines in the synthetic run (default 1800)
+    tests/demo.py --form           open the config form first (as plain `spark run`)
 
     tests/demo.py attach           any spark command, run against the demo job
     tests/demo.py stop | kill | ls
@@ -102,6 +103,8 @@ def main(argv):
                    help='seconds per cycle line (default 0.5)')
     p.add_argument('--steps', type=int, default=1800,
                    help='cycle lines in the synthetic run (default 1800)')
+    p.add_argument('--form', action='store_true',
+                   help='open the config form first, like a plain "spark run"')
     args = p.parse_args(argv)
 
     setup(base)
@@ -120,7 +123,7 @@ def main(argv):
                          stdin=open(os.devnull), stdout=open(os.devnull, 'w'),
                          stderr=subprocess.STDOUT, preexec_fn=os.setsid)
     print('demo run directory: %s/run (fake cluster: nothing real is touched)' % base)
-    rc = spark(base, ['run', '-y'], extra)
+    rc = spark(base, ['run'] if args.form else ['run', '-y'], extra)
     print('\nback to it:  tests/demo.py attach      end it:  tests/demo.py kill -y')
     return rc
 
