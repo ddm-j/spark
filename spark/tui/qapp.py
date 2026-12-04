@@ -215,6 +215,8 @@ class QueueApp(object):
             popup, ui.popup = ui.popup, None
             if popup.action and ch in (ord('y'), ord('Y')):
                 self.do(popup.action, **(self.popup_data or {}))
+            elif popup.alt and ch == ord(popup.alt[0]):
+                self.do(popup.action, **popup.alt[2])
             elif popup.action:
                 ui.message = ('nothing done', 'dim')
             return None
@@ -317,9 +319,12 @@ class QueueApp(object):
                                  style='bad', yes='kill this run', no='keep running')
             else:
                 ui.popup = Popup('halt', 'Halt the queue?',
-                                 ['Stops run #%d (sw1. to d3kil) and pauses the queue:' % n,
-                                  'nothing else starts until you resume it (p).'],
-                                 yes='stop and pause', no='go back')
+                                 ['Stops run #%d and pauses the queue: nothing else' % n,
+                                  'starts until you resume it (p) or end it (E).', '',
+                                  'y  stop gracefully (sw1., writes a restart dump)',
+                                  'K  kill now (no restart dump)'],
+                                 yes='stop', no='go back',
+                                 alt=('K', 'kill', {'kill': True}))
         elif k == 'a':
             ui.prompt = Prompt('Add directory:', 'add')
         elif sel is None:

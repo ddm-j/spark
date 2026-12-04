@@ -307,9 +307,11 @@ class Runner(object):
         entry = self.entry(self.queue['current']) if self.queue.get('current') else None
         if entry is None:
             return 'paused (no job was running)'
-        jobstate.submit_request(entry['path'], 'stop')
-        return ('stop (sw1.) sent to job %s in %s; the queue pauses when it ends'
-                % (entry.get('job_id'), entry['path']))
+        how = 'kill' if req.get('kill') else 'stop'
+        jobstate.submit_request(entry['path'], how)
+        return ('%s sent to job %s in %s; the queue pauses when it ends'
+                % ('kill' if how == 'kill' else 'stop (sw1.)', entry.get('job_id'),
+                   entry['path']))
 
     def do_end(self, req):
         if self.queue.get('current') is not None:

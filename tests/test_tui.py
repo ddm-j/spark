@@ -461,6 +461,25 @@ class QueueTui(TuiHarness, unittest.TestCase):
         self.wait_screen(pane, '[exit 0]')
         self.assertIn('3 runs: 2 ok, 1 failed', self.screen(pane))
 
+    def test_halt_with_kill_then_end(self):
+        rc, out = self.spark_cmd('rl', '-y', '-d', 'runlist.dat', SPARK_STUB_DYNA_STEPS='600',
+                                 SPARK_STUB_DYNA_PACE='0.1')
+        self.assertEqual(rc, 0, out)
+        pane = self.open_pane('queue')
+        self.wait_screen(pane, 't 1.')
+        self.keys(pane, 'H')
+        self.wait_screen(pane, 'K = kill')
+        self.keys(pane, 'K')
+        self.wait_queue(lambda q: q['entries'][0].get('outcome') == 'killed'
+                        and q.get('current') is None)
+        self.assertTrue(self.queue()['paused'])
+        self.assertEqual(self.queue()['entries'][1]['status'], 'pending')
+        self.wait_screen(pane, 'E end')
+        self.keys(pane, 'E')
+        self.wait_screen(pane, '2 runs not started stay pending')
+        self.keys(pane, 'y')
+        self.wait_queue(lambda q: q.get('status') == 'finished')
+
     def test_end_a_paused_queue_then_start_a_new_one(self):
         rc, out = self.spark_cmd('rl', '-y', '-d', '--paused', 'runlist.dat')
         self.assertEqual(rc, 0, out)

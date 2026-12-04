@@ -165,16 +165,19 @@ def request(qdir, action, out=sys.stdout, **data):
                           % qstate.path(qdir, 'runner.log'))
 
 
-def halt(qdir, assume_yes=False, out=sys.stdout):
+def halt(qdir, assume_yes=False, kill=False, out=sys.stdout):
     queue = load(qdir)
     current = [e for e in queue.get('entries') or [] if e['id'] == queue.get('current')]
     if current and not assume_yes and sys.stdin.isatty():
-        out.write('Stop job %s in %s (sw1.) and pause the queue? [y/N] '
-                  % (current[0].get('job_id'), current[0]['path']))
+        out.write('%s job %s in %s and pause the queue? [y/N] '
+                  % ('Force kill (no restart dump)' if kill else 'Stop (sw1.)',
+                     current[0].get('job_id'), current[0]['path']))
         out.flush()
         if sys.stdin.readline().strip().lower() not in ('y', 'yes'):
             _say(out, 'not halted')
             return 1
+    if kill:
+        return request(qdir, 'halt', out, kill=True)
     return request(qdir, 'halt', out)
 
 

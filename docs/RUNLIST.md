@@ -431,7 +431,7 @@ written or started (`-y` skips it). It is built from the single-run form:
 | `p` | Pause / resume |
 | `s` | Stop the current job (`sw1.`), after a confirmation. The queue goes on. |
 | `K` | Force kill the current job, after a confirmation. The queue goes on. |
-| `H` | Halt: stop the current job and pause the queue, after a confirmation. |
+| `H` | Halt: stop the current job and pause the queue. The confirmation offers `y` (stop gracefully, sw1.) or `K` (kill now, no restart dump); `spark queue halt --kill` is the same as `K`. |
 | `E` | End the queue, after a confirmation, when no job is going (after `H`, or while paused between runs). Pending runs stay for `spark rl --resume`; `spark rl` can start a new queue. |
 | `u` / `d` | Move the selected pending entry up / down |
 | `a` | Add a directory after the selected entry: a path prompt (relative to the runlist's folder, Tab completes, Esc cancels) |

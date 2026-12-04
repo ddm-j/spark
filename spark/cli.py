@@ -147,7 +147,7 @@ def cmd_queue(args):
     if action in ('pause', 'resume', 'end'):
         return qcontrol.request(qdir, action)
     if action == 'halt':
-        return qcontrol.halt(qdir, assume_yes=args.yes)
+        return qcontrol.halt(qdir, assume_yes=args.yes, kill=args.kill)
     if action == 'export':
         return qcontrol.export(qdir, args.file)
     if action == 'add':
@@ -349,6 +349,8 @@ def build_parser():
     qsub.add_parser('resume', help='resume a paused queue')
     q = qsub.add_parser('halt', help='stop the current job (sw1.) and pause the queue')
     q.add_argument('-y', '--yes', action='store_true', help='do not ask for confirmation')
+    q.add_argument('--kill', action='store_true',
+                   help='force kill the current job instead (no restart dump)')
     qsub.add_parser('end', help='end a paused queue (the runs left stay pending)')
     q = qsub.add_parser('add', help='add a run directory')
     q.add_argument('dir')

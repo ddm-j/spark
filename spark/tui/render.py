@@ -40,13 +40,14 @@ class UiState(object):
 
 
 class Popup(object):
-    def __init__(self, action, title, lines, style='warn', yes=None, no='go back'):
+    def __init__(self, action, title, lines, style='warn', yes=None, no='go back', alt=None):
         self.action = action          # 'stop' / 'kill' / None (information only)
         self.title = title
         self.lines = lines
         self.style = style
         self.yes = yes or action      # label for y
         self.no = no                  # label for any other key
+        self.alt = alt                # (key, label, request data): a second answer
 
 
 # ---------------------------------------------------------------------------
@@ -368,7 +369,8 @@ def screen(view, ui, width, height, now=None):
 
 def popup_rows(popup, width):
     if popup.action:
-        keys = ' y = %s     any other key = %s' % (popup.yes, popup.no)
+        alt = '%s = %s     ' % (popup.alt[0], popup.alt[1]) if popup.alt else ''
+        keys = ' y = %s     %sany other key = %s' % (popup.yes, alt, popup.no)
     else:
         keys = ' any key = close'
     inner = min(width - 4, max(len(popup.title) + 4, max(len(l) for l in popup.lines) + 2,
