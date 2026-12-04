@@ -97,7 +97,17 @@ def cmd_rl(args):
     return runlist.start(args.runlist, assume_yes=args.yes, dry_run=args.dry_run,
                          detach=args.detach, cfg_path=args.cfg, restart_spec=args.restart,
                          infmak_spec=args.infmak, paused=args.paused,
-                         delete_results=args.delete_results, view=_queue_view_fn())
+                         delete_results=args.delete_results, view=_queue_view_fn(),
+                         form=_queue_form_fn())
+
+
+def _queue_form_fn():
+    """The queue form on a terminal, else None (spark rl then asks y/N)."""
+    from .tui import app
+    if not app.available():
+        return None
+    from .tui import qform
+    return qform.start_form
 
 
 def _queue_view_fn(plain=False):

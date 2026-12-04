@@ -5,7 +5,7 @@ one after another on one set of nodes, as the in-house `rl` ("runlist")
 tool does today. It extends [KICKOFF.md](KICKOFF.md); everything there
 (constraints, conventions, coexistence with `rj`) still applies.
 
-**Status: Q1 (queue engine and CLI) and Q2 (queue view) done; Q3 (queue form) to come.**
+**Status: done: Q1 (queue engine and CLI), Q2 (queue view), Q3 (queue form).**
 
 ---
 
@@ -327,7 +327,7 @@ The running entry and finished entries cannot be moved or removed.
 ### 8.1 CLI
 
 ```bash
-bin/spark rl runlist.dat              # validation report, "Start the queue?", then the queue view (Q3: the form)
+bin/spark rl runlist.dat              # the queue form, then the queue view (no terminal: needs -y)
 bin/spark rl -n runlist.dat           # dry run: validation report, nothing changed
 bin/spark rl -y runlist.dat           # no questions: settings from the last queue / default runjob.cfg
 bin/spark rl -y --cfg FILE runlist.dat   # queue settings from FILE
@@ -360,33 +360,46 @@ queue does not start.
 
 ### 8.2 Queue form (start, and `c` in the queue view)
 
-This is the existing config form, extended:
+`spark rl runlist.dat` on a terminal opens this form before anything is
+written or started (`-y` skips it). It is built from the single-run form:
 
 ```
- spark rl  /home/user/jobs/runlist.dat          30 runs
- Nodes     >[x] n005  free
-            [x] n006  free
-            ...
+ spark rl  /home/user/jobs/runlist.dat
+ Nodes     >[x] n005 free     [x] n006 busy     [ ] n007 free     [ ] n008 free
+            [ ] n009 free     [ ] n010 free     [ ] n011 down     [ ] n012 free
+            2 nodes, 64 ranks   checked 16:41:42 (R = again)
  Version    1420s    14.2.0 single
  Memory     500 Mwords   = 2.0 GB per rank, 64 GB per node (single)
- Clean      [x] 9 runs have results that will be deleted
- Runs       12 without runjob.cfg, 5 differ from these settings (memory, version)
+ Clean      [x] 1 run has d3plot results that will be deleted
+ Runs       4 runs, 3 without runjob.cfg, 1 differ (memory), 1 cannot start
  ------------------------------------------------------------------------
-   #  R I  Path
-   1  . .  /home/user/jobs/case01
-   2  R .  /home/user/jobs/case02          d3dump01
-   3  . .  /home/user/jobs/case03          ! no dyn.k
-   ...
+   #  R I  Path      Check
+   1  . .  case01    no runjob.cfg (one is written when it starts)
+   2  . .  case02    runjob.cfg differs: memory 800
+   3  R .  case03    restart from d3dump01 (no cleanup); no runjob.cfg ...
+   4  . .  case04    ! dyn.k not found (the input deck)
 ```
 
-- **Rows** are as in the single-run form, except that Restart and Infmak move
-  into the run list.
-- **In the run list:** `r` / `i` toggle restart and infmak (only where
-  possible), `u` / `d` reorder, `x` removes, and `a` adds a directory.
-- **Enter** starts the queue once every entry passes, after the
-  existing-results confirmation if one is needed.
-- **From the queue view** (`c`), the same form edits the settings for the
-  entries that have not started. Enter saves them; nothing restarts.
+- **Settings rows:** the nodes (checked live over ssh, as in the single-run
+  form; Left/Right and Space), Version, Memory and Clean. Restart and Infmak
+  are in the run list instead.
+- **Runs line:** how the runs' own `runjob.cfg` files compare with these
+  settings, and how many cannot start. Each run's Check column says why.
+- **In the run list:**
+  - `r` / `i` toggle restart and infmak, only where `d3dump01` / `infmak`
+    exist;
+  - `u` / `d` reorder, `x` removes, and `a` adds a directory (Tab completes);
+  - `l` loads the settings from that run's `runjob.cfg`.
+- **Checks:** every run is checked against the settings on screen as they
+  change. `R` checks the nodes and folders again.
+- **Enter** starts the queue once every run passes, the nodes are reachable
+  and at least one is selected. It asks first about busy nodes, then about
+  existing results: "N runs have d3plot results (M files) that the cleanup
+  will DELETE". `q` leaves without writing anything.
+- **From the queue view** (`c`), the same form edits the settings, and the
+  restart/infmak flags, of the runs that have not started. Enter saves them
+  through the runner, which checks them again; nothing restarts. Reordering
+  and removing stay in the queue view there.
 
 ### 8.3 Queue view
 
@@ -406,7 +419,7 @@ This is the existing config form, extended:
    5  run   . .  /home/user/jobs/case05                             19m
  > 6  .     . .  /home/user/jobs/case06
    ...
- q quit  Enter job view  p pause  s stop job  K kill job  H halt  u/d move  a add  x remove  r/i flags
+ q quit  Enter job view  p pause  s stop  K kill  H halt  u/d move  a add  x remove  r/i flags  c settings
 ```
 
 | Key | Action |
@@ -422,7 +435,7 @@ This is the existing config form, extended:
 | `a` | Add a directory after the selected entry: a path prompt (relative to the runlist's folder, Tab completes, Esc cancels) |
 | `x` | Remove the selected pending entry, after a confirmation |
 | `r` / `i` | Toggle restart / infmak on the selected pending entry |
-| `c` | Queue settings form (§8.2); comes with Q3. Until then: `spark queue settings`. |
+| `c` | The queue form (§8.2) for the runs not started yet |
 
 **Succeeded and failed runs are told apart at a glance.** The status column
 reads `ok` for outcome `normal` (and `stopped`, which the user asked for),

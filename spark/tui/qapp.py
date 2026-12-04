@@ -11,6 +11,7 @@
   a                add a directory after the selected run (path prompt)
   x                remove the selected run (not started only)
   r / i            toggle restart / infmak of the selected run
+  c                the queue form: settings (and flags) for the runs not started
 
 s, K, H and x ask first (y confirms).  Every change goes through the same
 code as the CLI (spark.control, spark.qcontrol), in a background thread.
@@ -92,6 +93,7 @@ class QueueApp(object):
         self.scr = None
         self.open_job = None          # run dir to open in the job view
         self.popup_data = None        # request data for the open popup's action
+        self.open_form = False        # open the queue form next
 
     # -- loop ----------------------------------------------------------------
     def draw(self, scr):
@@ -130,6 +132,9 @@ class QueueApp(object):
             if self.open_job:
                 run_dir, self.open_job = self.open_job, None
                 self.job_view(scr, run_dir)
+            if self.open_form:
+                self.open_form = False
+                self.settings_form(scr)
             self.qv.refresh()
             dirty = True
 
@@ -142,6 +147,48 @@ class QueueApp(object):
             pass
         self.attrs = init_screen(scr)
         scr.clear()
+
+    def settings_form(self, scr):
+        """The queue form for the runs not started yet; saving sends the
+        changed settings and flags to the runner."""
+        from .. import registry, runlist
+        from .qform import QueueForm, run_form
+        q = self.qv.queue
+        pending = [e for e in self.qv.entries if e.get('status') == qstate.PENDING]
+        reg = registry.load()
+        form = QueueForm(q['runlist'], reg, q['settings'],
+                         [(e['path'], e.get('restart', False), e.get('infmak', False))
+                          for e in pending], mode='edit', qdir=self.qdir,
+                         template=runlist.template_path(reg))
+        form.message = ('settings for the %d run%s not started yet; Enter saves'
+                        % (len(pending), '' if len(pending) == 1 else 's'), 'dim')
+        result = run_form(form, scr=scr)
+        self.attrs = init_screen(scr)
+        scr.clear()
+        if result != 'save':
+            self.ui.message = ('settings unchanged', 'dim')
+            return
+        requests = []
+        new = form.settings()
+        if new != q['settings']:
+            requests.append(('settings', new))
+        for (path, restart, infmak), (_, r0, i0) in zip(form.entries, form.start_entries):
+            if (restart, infmak) != (r0, i0):
+                requests.append(('flags', {'entry': path, 'restart': restart,
+                                           'infmak': infmak}))
+        if not requests:
+            self.ui.message = ('nothing changed', 'dim')
+            return
+        qdir = self.qdir
+
+        def send(out):
+            for action, data in requests:
+                if qcontrol.request(qdir, action, out=out, **data):
+                    return
+
+        self.ui.message = ('saving...', 'warn')
+        self.action = QueueAction(self.ui, 'settings', send)
+        self.action.start()
 
     def _select_current(self):
         cur = self.qv.current_entry()
@@ -196,7 +243,7 @@ class QueueApp(object):
         elif ch == ord('k'):
             ui.message = ('force kill is a capital K (shift-k)', 'dim')
         elif ch in (ord('p'), ord('s'), ord('K'), ord('H'), ord('u'), ord('d'), ord('a'),
-                    ord('x'), ord('r'), ord('i')):
+                    ord('x'), ord('r'), ord('i'), ord('c')):
             self.edit_key(chr(ch))
         return None
 
@@ -234,6 +281,11 @@ class QueueApp(object):
         self.popup_data = None
         if k == 'p':
             self.do('resume' if qv.queue.get('paused') else 'pause')
+        elif k == 'c':
+            if self.action is not None and self.action.is_alive():
+                ui.message = ('still working on the previous request', 'warn')
+            else:
+                self.open_form = True
         elif k in ('s', 'K', 'H'):
             if cur is None:
                 ui.message = ('no run is going', 'dim')

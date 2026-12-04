@@ -505,3 +505,37 @@ $SPARK rl -y --delete-results runlist.dat     # opens the view
 - [ ] Close the view mid-run, ssh out, log back in: `spark queue` (from the
   runlist's folder, or from inside one of its runs) shows it again.
 - [ ] Resize the terminal down to 60x16 and back: no garbage.
+
+# Runlist Q3 cluster checklist (queue form)
+
+Same checkout, `$SPARK` and `~/rltest` as before.
+
+## 38. The form before a queue
+
+```bash
+tests/run_tests.sh local       # expect "OK"
+cd ~/rltest
+$SPARK rl runlist.dat
+```
+
+- [ ] The nodes show free / busy / down within a few seconds; Left/Right
+  and Space change them; the ranks count follows.
+- [ ] The Runs line counts the runs without `runjob.cfg` and those that
+  differ, naming the settings that differ.
+- [ ] `l` on the run whose `runjob.cfg` differs loads its settings into the
+  form.
+- [ ] Remove `dyn.k` from one run (keep a copy), press `R`: it shows
+  `! dyn.k not found`, and Enter refuses until you remove it (`x`) or put it
+  back and press `R`.
+- [ ] `r` on a run without `d3dump01` says there is nothing to restart from.
+- [ ] With d3plot results in the runs, Enter asks "Delete existing
+  results?"; `n` goes back; `y` starts and the queue view opens.
+- [ ] `q` before starting writes nothing (no `.spark/queues`, no
+  `runjob.cfg` changes).
+
+## 39. Settings mid-queue
+
+- [ ] In the queue view, `c` opens the form for the runs not started yet.
+  Change the memory and press Enter: the Settings line in the view
+  changes, and those runs get it in their `runjob.cfg` when they start.
+- [ ] The running run is not affected.

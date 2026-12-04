@@ -152,6 +152,8 @@ class EntryCheck(object):
         self.run_dir = run_dir
         self.problems = []
         self.cfg_note = ''          # how its runjob.cfg compares to the settings
+        self.cfg_state = None       # 'none' / 'same' / 'differs' / 'unreadable'
+        self.cfg_differ = []        # setting fields that differ
         self.clean = []             # what cleanup would delete
         self.results = []           # d3plot files among them
         self.has_dump = False
@@ -200,7 +202,8 @@ def check_entry(run_dir, settings, reg, restart=False, infmak=False, template=No
         cfgwrite.render(conf, current, tmpl)
     except ConfigError as exc:
         chk.problems.append(exc.message)
-    chk.cfg_note = _cfg_note(cfg_path, current, settings, reg)
+    chk.cfg_state, chk.cfg_differ, chk.cfg_note = _cfg_compare(cfg_path, current, settings,
+                                                                reg)
 
     if conf.cleand and not conf.restart:
         chk.clean = cleanup.strict_targets(run_dir)
@@ -213,17 +216,19 @@ def _short(message, run_dir):
     return message.replace(' in %s ' % run_dir, ' ').replace(' in %s' % run_dir, '')
 
 
-def _cfg_note(cfg_path, current, settings, reg):
+def _cfg_compare(cfg_path, current, settings, reg):
+    """(state, differing fields, note) for a run's runjob.cfg against the
+    queue settings."""
     if current is None:
-        return 'no runjob.cfg (one is written when it starts)'
+        return 'none', [], 'no runjob.cfg (one is written when it starts)'
     try:
         conf, _ = cfg.load_layered(cfg_path, reg)
     except ConfigError:
-        return 'runjob.cfg unreadable by spark (rewritten when it starts)'
+        return 'unreadable', [], 'runjob.cfg unreadable by spark (rewritten when it starts)'
     differ = [f for f in qstate.SETTING_FIELDS if getattr(conf, f) != settings[f]]
     if not differ:
-        return 'runjob.cfg matches'
-    return 'runjob.cfg differs: %s' % ', '.join(
+        return 'same', [], 'runjob.cfg matches'
+    return 'differs', differ, 'runjob.cfg differs: %s' % ', '.join(
         '%s %s' % (f, _fmt(f, getattr(conf, f))) for f in differ)
 
 
@@ -301,9 +306,10 @@ def ask(question, out=sys.stdout):
 
 def start(runlist, assume_yes=False, dry_run=False, detach=False, cfg_path=None,
           restart_spec=None, infmak_spec=None, paused=False, delete_results=False,
-          out=sys.stdout, view=None):
+          out=sys.stdout, view=None, form=None):
     """view: called with the queue directory once the queue runs (the queue
-    view), unless detach."""
+    view), unless detach.  form: the queue form (qform.start_form), shown
+    instead of the report and questions when not assume_yes."""
     runlist = os.path.abspath(runlist)
     paths = read_runlist(runlist)
     base = os.path.dirname(runlist)
@@ -323,14 +329,24 @@ def start(runlist, assume_yes=False, dry_run=False, detach=False, cfg_path=None,
     infmaks = select(infmak_spec, paths, base)
     entries = [(p, p in restarts, p in infmaks) for p in paths]
 
-    _say(out, 'spark: runlist %s, %d run%s' % (runlist, len(paths),
-                                               '' if len(paths) == 1 else 's'))
+    quiet = False
+    if form is not None and not assume_yes and not dry_run:
+        got = form(runlist, reg, settings, entries, origin, template_path(reg), qdir)
+        if got is None:
+            _say(out, 'spark: not started; nothing was written')
+            return 1
+        settings, entries = got
+        origin = 'the queue form'
+        # the form showed the report and asked about busy nodes and results
+        assume_yes = delete_results = quiet = True
+    _say(out, 'spark: runlist %s, %d run%s' % (runlist, len(entries),
+                                               '' if len(entries) == 1 else 's'))
     _say(out, 'spark: queue settings from %s:' % origin)
     _say(out, 'spark:   %s' % describe_settings(settings))
     return _validate_and_go(runlist, qdir, reg, settings, entries, existing=None,
                             assume_yes=assume_yes, dry_run=dry_run, detach=detach,
                             paused=paused, delete_results=delete_results, out=out,
-                            archive=existing, view=view)
+                            archive=existing, view=view, quiet=quiet)
 
 
 def resume(runlist, assume_yes=False, dry_run=False, detach=False, cfg_path=None,
@@ -385,14 +401,15 @@ def resume(runlist, assume_yes=False, dry_run=False, detach=False, cfg_path=None
 
 
 def _validate_and_go(runlist, qdir, reg, settings, entries, existing, assume_yes, dry_run,
-                     detach, paused, delete_results, out, archive=None, view=None):
+                     detach, paused, delete_results, out, archive=None, view=None,
+                     quiet=False):
     template = template_path(reg)
     checks = [check_entry(p, settings, reg, r, i, template, qdir) for p, r, i in entries]
-    _say(out, '')
-    if entries:
+    bad = [c for c in checks if not c.ok]
+    if entries and (bad or not quiet):
+        _say(out, '')
         report(out, entries, checks)
         _say(out, '')
-    bad = [c for c in checks if not c.ok]
 
     statuses = cluster.query_nodes(settings['nodes'])
     dead = [s for s in statuses if s.state == cluster.UNREACHABLE]

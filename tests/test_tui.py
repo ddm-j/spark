@@ -461,6 +461,43 @@ class QueueTui(TuiHarness, unittest.TestCase):
         self.wait_screen(pane, '[exit 0]')
         self.assertIn('3 runs: 2 ok, 1 failed', self.screen(pane))
 
+    def test_rl_form_leave_then_start(self):
+        pane = self.open_pane('rl', 'runlist.dat', SPARK_STUB_DYNA_STEPS='600',
+                              SPARK_STUB_DYNA_PACE='0.1')
+        self.wait_screen(pane, 'spark rl  ' + os.path.join(self.run_dir, 'runlist.dat'))
+        self.wait_screen(pane, '[x] n005 free')
+        self.wait_screen(pane, '3 runs, 3 without runjob.cfg')
+        self.keys(pane, 'q')
+        self.wait_screen(pane, '[exit 1]')
+        self.assertIn('not started; nothing was written', self.screen(pane))
+        self.assertEqual(self.queue(), {})
+        # again: drop case02 (the 13th row: 8 nodes, 3 settings, run 2), start
+        pane = self.open_pane('rl', 'runlist.dat', SPARK_STUB_DYNA_STEPS='600',
+                              SPARK_STUB_DYNA_PACE='0.1')
+        self.wait_screen(pane, '[x] n005 free')
+        self.keys(pane, *(['Down'] * 12))
+        self.keys(pane, 'x')
+        self.wait_screen(pane, 'removed #2 case02')
+        self.keys(pane, 'Enter')
+        self.wait_screen(pane, 'spark queue  ')
+        self.wait_screen(pane, 'Current    #1 case01')
+        self.assertEqual(self.order(), ['case01', 'case03'])
+
+    def test_c_changes_the_settings_of_runs_not_started(self):
+        rc, out = self.spark_cmd('rl', '-y', '-d', '--paused', 'runlist.dat')
+        self.assertEqual(rc, 0, out)
+        pane = self.open_pane('queue')
+        self.wait_screen(pane, 'n005 n006  1420s  500 Mwords')
+        self.keys(pane, 'c')
+        self.wait_screen(pane, 'settings for the 3 runs not started yet')
+        self.wait_screen(pane, '[x] n005 free')
+        self.keys(pane, *(['Down'] * 9))                       # Memory
+        self.keys(pane, 'BSpace', 'BSpace', 'BSpace', '7', '0', '0')
+        self.wait_screen(pane, '700_ Mwords')
+        self.keys(pane, 'Enter')
+        self.wait_screen(pane, 'n005 n006  1420s  700 Mwords')
+        self.assertEqual(self.queue()['settings']['memory'], 700)
+
 
 if __name__ == '__main__':
     unittest.main()

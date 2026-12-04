@@ -198,11 +198,12 @@ def footer(qv, ui, width):
     if qv.live():
         keys += [('p', 'key'), (' resume  ' if qv.queue.get('paused') else ' pause  ', 'bar')]
         if qv.current_entry() is not None:
-            keys += [('s', 'key'), (' stop job  ', 'bar'), ('K', 'key'), (' kill job  ', 'bar'),
+            keys += [('s', 'key'), (' stop  ', 'bar'), ('K', 'key'), (' kill  ', 'bar'),
                      ('H', 'key'), (' halt  ', 'bar')]
         keys += [('u', 'key'), ('/', 'bar'), ('d', 'key'), (' move  ', 'bar'),
                  ('a', 'key'), (' add  ', 'bar'), ('x', 'key'), (' remove  ', 'bar'),
-                 ('r', 'key'), ('/', 'bar'), ('i', 'key'), (' flags ', 'bar')]
+                 ('r', 'key'), ('/', 'bar'), ('i', 'key'), (' flags  ', 'bar'),
+                 ('c', 'key'), (' settings ', 'bar')]
     return _pad(_fit(keys, width), width, 'bar')
 
 

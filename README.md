@@ -6,11 +6,11 @@ replace it. The two tools share only `runjob.cfg`, and spark never modifies
 rj's binary or files. See [docs/KICKOFF.md](docs/KICKOFF.md) for the full
 brief.
 
-**Status: runlists, phase Q2 (queue view).** Phase 1 added the core
-library and compat mode, Phase 2 detached runs, Phase 3 the job view,
-Phase 4 the config form. Runlists (queues of jobs, like `rl`) are designed
-in [docs/RUNLIST.md](docs/RUNLIST.md): Q1 added the queue engine and CLI,
-Q2 the queue view; the queue form (Q3) comes next.
+**Status: runlists done (Q1-Q3).** Phase 1 added the core library and
+compat mode, Phase 2 detached runs, Phase 3 the job view, Phase 4 the
+config form. Runlists (queues of jobs, like `rl`) are described in
+[docs/RUNLIST.md](docs/RUNLIST.md): Q1 added the queue engine and CLI, Q2
+the queue view, Q3 the queue form.
 
 ## Requirements
 
@@ -156,7 +156,7 @@ or relative to the runlist's own directory. The full design is in
 
 ```bash
 bin/spark rl -n runlist.dat           # dry run: check every run, change nothing
-bin/spark rl runlist.dat              # the same report, "Start the queue?", then the queue view
+bin/spark rl runlist.dat              # the queue form, then the queue view
 bin/spark rl -y -d runlist.dat        # start without asking, return at once
 bin/spark rl -y --cfg team.cfg --restart 4 runlist.dat
 bin/spark queue                       # the queue view (q closes it; the queue keeps going)
@@ -168,8 +168,15 @@ bin/spark queue settings --memory 800 # for the runs not started yet
 bin/spark rl --resume runlist.dat     # continue an ended, failed or lost queue
 ```
 
+- **The queue form** (`spark rl` on a terminal) sets nodes, version,
+  memory and clean for the whole queue, and restart/infmak per run (`r`/`i`).
+  It shows how each run's `runjob.cfg` compares ("3 without runjob.cfg,
+  1 differ (memory)") and why a run cannot start. You can reorder (`u`/`d`),
+  remove (`x`) and add (`a`) runs, and load the settings from one run's
+  `runjob.cfg` (`l`). Enter starts the queue, asking first about busy nodes
+  and about `d3plot` results the cleanup would delete.
 - **One config for the whole queue.** Nodes, version, memory and clean
-  come from `--cfg FILE`, else the last queue from this runlist, else the
+  start from `--cfg FILE`, else the last queue from this runlist, else the
   default runjob.cfg. Each run's `runjob.cfg` is written from them when the
   run starts (old file in `.spark/runjob.cfg.bak`), so `rj` there later runs
   the same way. Restart and infmak are set per run (`--restart`/`--infmak`
@@ -213,6 +220,7 @@ bin/spark rl --resume runlist.dat     # continue an ended, failed or lost queue
   | `a` | add a directory after the selected run (Tab completes) |
   | `x` | remove the selected run (not started yet) |
   | `r` / `i` | toggle restart / infmak of the selected run |
+  | `c` | the queue form, for the settings of the runs not started yet |
   | `q` or Ctrl-C | close the view; the queue keeps going |
 
   `s`, `K`, `H` and `x` ask first. **The queue ETA** assumes the runs are
