@@ -6,11 +6,11 @@ replace it. The two tools share only `runjob.cfg`, and spark never modifies
 rj's binary or files. See [docs/KICKOFF.md](docs/KICKOFF.md) for the full
 brief.
 
-**Status: runlists, phase Q1 (queue engine and CLI).** Phase 1 added the
-core library and compat mode, Phase 2 detached runs, Phase 3 the job view,
+**Status: runlists, phase Q2 (queue view).** Phase 1 added the core
+library and compat mode, Phase 2 detached runs, Phase 3 the job view,
 Phase 4 the config form. Runlists (queues of jobs, like `rl`) are designed
-in [docs/RUNLIST.md](docs/RUNLIST.md); the queue view (Q2) and queue form
-(Q3) come next.
+in [docs/RUNLIST.md](docs/RUNLIST.md): Q1 added the queue engine and CLI,
+Q2 the queue view; the queue form (Q3) comes next.
 
 ## Requirements
 
@@ -156,10 +156,11 @@ or relative to the runlist's own directory. The full design is in
 
 ```bash
 bin/spark rl -n runlist.dat           # dry run: check every run, change nothing
-bin/spark rl runlist.dat              # the same report, then "Start the queue?"
+bin/spark rl runlist.dat              # the same report, "Start the queue?", then the queue view
 bin/spark rl -y -d runlist.dat        # start without asking, return at once
 bin/spark rl -y --cfg team.cfg --restart 4 runlist.dat
-bin/spark queue                       # status, run by run (ok / FAIL / skip)
+bin/spark queue                       # the queue view (q closes it; the queue keeps going)
+bin/spark queue status                # the same, as plain text (ok / FAIL / skip per run)
 bin/spark queue pause                 # pause after the current job; resume continues
 bin/spark queue halt                  # stop the current job (sw1.) and pause
 bin/spark queue add DIR | rm N | mv N --to M | flags N --restart
@@ -185,6 +186,39 @@ bin/spark rl --resume runlist.dat     # continue an ended, failed or lost queue
   work in its directory, and the job view shows `runlist 4/30`.
 - **The queue runner is detached** like a job's supervisor. If it dies, the
   current job keeps running; `spark rl --resume` takes it over.
+- **Queue view** (`spark queue`, or `spark rl` without `-d`):
+
+  ```
+   spark queue  /home/user/jobs/runlist.dat                running   2 of 5
+   Settings   n005 n006  1420s  500 Mwords  clean
+   Queue ETA  ~ 1h 47m  (finishes ~Fri 16:25)   3 runs left x ~30m, from 1 finished run
+   Current    #3 case03
+              [#######-----------]  36.7%   t 3.667E-01 / 1.000E+00   ETA 19m
+   ------------------------------------------------------------------------
+     #  St    R I  Path       Result                       Wall
+     1  ok    . .  case01     normal                       30m 02s
+     2  FAIL  . .  case02     not started: dyn.k not found
+  >  3  run   . .  case03                                  11m 40s
+     4  .     . .  case04
+  ```
+
+  | Key | Action |
+  |---|---|
+  | Up/Down, PgUp/PgDn, Home/End | select a run (follows the current one until you move) |
+  | Enter | the job view of the selected run; `q` there comes back |
+  | `p` | pause after the current run / resume |
+  | `s` / `K` | stop (`sw1.`) / force kill the current run; the queue goes on |
+  | `H` | halt: stop the current run and pause the queue |
+  | `u` / `d` | move the selected run up / down (runs not started yet) |
+  | `a` | add a directory after the selected run (Tab completes) |
+  | `x` | remove the selected run (not started yet) |
+  | `r` / `i` | toggle restart / infmak of the selected run |
+  | `q` or Ctrl-C | close the view; the queue keeps going |
+
+  `s`, `K`, `H` and `x` ask first. **The queue ETA** assumes the runs are
+  variants of one case: it takes the median wall time of the runs that
+  ended normally (restarts left out) or, before one has, the projected
+  total of the current run, and says which.
 - **Files:** `.spark/queues/<runlist name>/` next to the runlist holds
   `queue.json`, `requests/`, `runner.log` and `history/`. spark never writes
   to the runlist file itself; `spark queue export` writes the runs not yet
@@ -257,7 +291,8 @@ spark/                 cfg.py (legacy + strict parsers), fortran.py (gfortran re
                        qstate.py (queue files), qrunner.py (queue runner),
                        qcontrol.py (spark queue)
 spark/tui/             job view: model.py (what), render.py (layout), app.py (curses);
-                       form.py (config form)
+                       form.py (config form); queue view: qmodel.py (incl. the queue
+                       ETA), qrender.py, qapp.py
 site/                  default SPARK_DYNA_HOME (versions.ini, defaults.cfg, spark.ini)
 legacy/                runjob.f v2.08 + example runjob.cfg (reference only, untouched)
 tests/                 unit, golden, behaviour and TUI tests; stubs/ = fake cluster
@@ -274,6 +309,7 @@ tests/run_tests.sh local         # with the local `python` (e.g. on the head nod
 tests/run_tests.sh tui           # job view in tmux, under Python 2.7.5 and 3
 tests/demo.py --replay           # try the job view: fake job, fake cluster, no LS-DYNA
 tests/demo.py --form             # the same, through the config form
+tests/demo.py --runlist          # a fake runlist of 5 short runs, in the queue view
 tests/demo.py kill -y            # ...and any spark command against that demo job
 python3 tests/tools/make_golden.py        # re-record golden files from legacy/runjob.f
 python3 tests/tools/fuzz_compat.py 5000   # differential fuzz vs the real binary

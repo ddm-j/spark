@@ -466,3 +466,42 @@ $SPARK rl -y -d --resume runlist.dat
   carries on with run 2 when it ends.
 - [ ] From another host that sees the directory, `spark queue pause` and
   `spark queue resume` work.
+
+# Runlist Q2 cluster checklist (queue view)
+
+Same checkout, `$SPARK` and `~/rltest` as in the Q1 checklist, from your
+usual terminal (PuTTY included).
+
+## 36. Test suite and the demo
+
+```bash
+tests/run_tests.sh local       # expect "OK"
+tests/demo.py --runlist        # 5 fake runs of ~30 s on the fake cluster
+```
+
+- [ ] The view draws correctly. Run 3 turns `FAIL not started: dyn.k not
+  found` and the queue goes on.
+- [ ] The queue ETA appears during run 1 ("from the current run"), then
+  "from 1 finished run", and roughly matches reality.
+- [ ] Up/Down, PgUp/PgDn, Home/End move the selection; Enter opens the job
+  view of that run and `q` comes back to the queue.
+- [ ] `q` leaves the queue running; `tests/demo.py queue` reopens it.
+
+## 37. A real queue in the view
+
+```bash
+cd ~/rltest
+$SPARK rl -y --delete-results runlist.dat     # opens the view
+```
+
+- [ ] The current run's progress bar and ETA match its job view.
+- [ ] `u`/`d` reorder the runs not started yet; `x` removes one (asks
+  first); `a` adds a directory back (Tab completes the path).
+- [ ] `r` on a run without `d3dump01` is refused with the reason, in red.
+- [ ] `p` shows "pausing after this run", and the queue waits when the run
+  ends; `p` again resumes.
+- [ ] `s` stops the current run and the next one starts; `H` stops it and
+  pauses the queue; `K` kills it and the queue goes on.
+- [ ] Close the view mid-run, ssh out, log back in: `spark queue` (from the
+  runlist's folder, or from inside one of its runs) shows it again.
+- [ ] Resize the terminal down to 60x16 and back: no garbage.

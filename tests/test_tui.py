@@ -21,7 +21,7 @@ import unittest
 from tests import helpers
 from tests.test_detached import FAST_SETTINGS
 
-from spark import cfg, jobstate, registry
+from spark import cfg, jobstate, qstate, registry
 from spark._compat import shell_quote
 
 TMUX = shutil.which('tmux') if hasattr(shutil, 'which') else None
@@ -34,8 +34,9 @@ WIDTH, HEIGHT = 110, 34
 CONTAINER_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 
 
-@unittest.skipIf(TMUX is None, 'tmux not installed')
-class Tui(unittest.TestCase):
+class TuiHarness(object):
+    """Run spark in tmux panes against the stub cluster (no tests here)."""
+
     def setUp(self):
         self.tmp_ctx = helpers.TempDir(prefix='spark-tui-')
         self.tmp = self.tmp_ctx.__enter__()
@@ -146,7 +147,10 @@ class Tui(unittest.TestCase):
         self.assertTrue(ok, '%r %s on screen:\n%s' % (
             text, 'still' if absent else 'never', self.screen(target)))
 
-    # -- tests -------------------------------------------------------------------
+
+
+@unittest.skipIf(TMUX is None, 'tmux not installed')
+class Tui(TuiHarness, unittest.TestCase):
     def test_interpreter(self):
         """The panes really run the interpreter this run is meant to test."""
         pane = self.open_pane('--version')
@@ -334,6 +338,128 @@ class Tui(unittest.TestCase):
         self.wait_screen(pane, 'R14.2-53-g05f4004db4')
         self.wait_screen(pane, 'finished: normal', timeout=40)
         self.assertIn('restart dump', self.screen(pane))
+
+
+
+@unittest.skipIf(TMUX is None, 'tmux not installed')
+class QueueTui(TuiHarness, unittest.TestCase):
+    """The queue view (spark rl / spark queue) in tmux."""
+
+    def setUp(self):
+        TuiHarness.setUp(self)
+        self.cases = []
+        for i in range(1, 4):
+            d = os.path.join(self.run_dir, 'case%02d' % i)
+            os.mkdir(d)
+            os.chmod(d, 0o777)
+            helpers.write(os.path.join(d, 'dyn.k'), '')
+            self.cases.append(d)
+        os.remove(os.path.join(self.run_dir, 'runjob.cfg'))
+        helpers.write(os.path.join(self.run_dir, 'runlist.dat'), 'case01\ncase02\ncase03\n')
+        self.qdir = qstate.queue_dir(os.path.join(self.run_dir, 'runlist.dat'))
+
+    def tearDown(self):
+        subprocess.call([TMUX, '-S', self.sock, 'kill-server'],
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        queue = qstate.read_queue(self.qdir) or {}
+        if queue.get('status') in qstate.ACTIVE:
+            self.spark_cmd('queue', 'pause')
+            for d in self.cases:
+                if (jobstate.read_state(d) or {}).get('status') in jobstate.ACTIVE:
+                    self.spark_cmd('kill', '-y', d)
+            helpers.wait_for(lambda: (qstate.read_queue(self.qdir) or {}).get('current')
+                             is None, 20)
+            self.spark_cmd('queue', 'end')
+        self.tmp_ctx.__exit__(None, None, None)
+
+    def queue(self):
+        return qstate.read_queue(self.qdir) or {}
+
+    def wait_queue(self, pred, timeout=30):
+        self.assertTrue(helpers.wait_for(lambda: pred(self.queue()), timeout),
+                        'queue never matched: %r' % self.queue())
+
+    def order(self):
+        return [os.path.basename(e['path']) for e in self.queue()['entries']]
+
+    def test_rl_opens_the_view_edit_and_job_view(self):
+        pane = self.open_pane('rl', '-y', 'runlist.dat', SPARK_STUB_DYNA_STEPS='600',
+                              SPARK_STUB_DYNA_PACE='0.1')
+        self.wait_screen(pane, 'spark queue  ' + os.path.join(self.run_dir, 'runlist.dat'))
+        self.wait_screen(pane, 'Current    #1 case01')
+        self.wait_screen(pane, 'ETA')
+        self.wait_screen(pane, 'Queue ETA  ~')           # from the current run
+        self.assertIn('from the current run', self.screen(pane))
+        # case03 up one place
+        self.keys(pane, 'Down', 'Down', 'u')
+        self.wait_screen(pane, 'to #2')
+        self.assertEqual(self.order(), ['case01', 'case03', 'case02'])
+        # remove case02 (now #3), after the popup
+        self.keys(pane, 'Down', 'x')
+        self.wait_screen(pane, 'Remove run #3 from the queue?')
+        self.keys(pane, 'y')
+        self.wait_screen(pane, 'removed #3')
+        self.assertEqual(self.order(), ['case01', 'case03'])
+        # add it back after case03
+        self.keys(pane, 'a', 'c', 'a', 's', 'e', '0', '2')
+        self.wait_screen(pane, 'Add directory: case02_')
+        self.keys(pane, 'Enter')
+        self.wait_screen(pane, 'as #3')
+        self.assertEqual(self.order(), ['case01', 'case03', 'case02'])
+        # restart flag needs a dump: refused, shown in the view
+        self.keys(pane, 'r')
+        self.wait_screen(pane, 'refused')
+        # the running run cannot move
+        self.keys(pane, 'Home', 'd')
+        self.wait_screen(pane, 'only runs that have not started can change')
+        # Enter: the job view of run 1; q comes back to the queue
+        self.keys(pane, 'Enter')
+        self.wait_screen(pane, 'runlist 1/3')
+        self.wait_screen(pane, 'State     running')
+        self.keys(pane, 'q')
+        self.wait_screen(pane, 'Current    #1 case01')
+        # q: the queue keeps going
+        self.keys(pane, 'q')
+        self.wait_screen(pane, '[exit 0]')
+        self.assertIn('left queue', self.screen(pane))
+        self.assertEqual(self.queue()['status'], 'running')
+
+    def test_stop_kill_pause_halt_from_the_view(self):
+        rc, out = self.spark_cmd('rl', '-y', '-d', 'runlist.dat', SPARK_STUB_DYNA_STEPS='600',
+                                 SPARK_STUB_DYNA_PACE='0.1')
+        self.assertEqual(rc, 0, out)
+        pane = self.open_pane('queue')
+        self.wait_screen(pane, 'Current    #1 case01')
+        self.wait_screen(pane, 't 1.')                     # running, with progress
+        # K: run 1 killed, the queue goes on
+        self.keys(pane, 'K')
+        self.wait_screen(pane, 'Force kill run #1?')
+        self.keys(pane, 'y')
+        self.wait_screen(pane, 'Current    #2 case02')
+        self.assertIn('killed', self.screen(pane))
+        self.assertIn('FAIL', self.screen(pane))
+        # p: pausing after this run; s stops run 2; then the queue waits
+        self.keys(pane, 'p')
+        self.wait_screen(pane, 'pausing after this run')
+        self.keys(pane, 's')
+        self.wait_screen(pane, 'Stop run #2 gracefully?')
+        self.keys(pane, 'y')
+        self.wait_screen(pane, 'stopped (sw1.)')
+        self.wait_screen(pane, 'no run going')
+        self.wait_screen(pane, 'p resume')
+        self.assertIsNone(jobstate.read_state(self.cases[2]))
+        # p resumes; H halts run 3 and pauses again
+        self.keys(pane, 'p')
+        self.wait_screen(pane, 'Current    #3 case03')
+        self.wait_screen(pane, 't 1.')
+        self.keys(pane, 'H')
+        self.wait_screen(pane, 'Halt the queue?')
+        self.keys(pane, 'y')
+        self.wait_queue(lambda q: q['entries'][2].get('outcome') == 'stopped')
+        self.wait_screen(pane, 'finished')    # no runs left after it: the queue ends
+        self.keys(pane, 'q')
+        self.wait_screen(pane, '[exit 0]')
+        self.assertIn('3 runs: 2 ok, 1 failed', self.screen(pane))
 
 
 if __name__ == '__main__':

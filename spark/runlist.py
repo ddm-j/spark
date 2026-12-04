@@ -301,7 +301,9 @@ def ask(question, out=sys.stdout):
 
 def start(runlist, assume_yes=False, dry_run=False, detach=False, cfg_path=None,
           restart_spec=None, infmak_spec=None, paused=False, delete_results=False,
-          out=sys.stdout):
+          out=sys.stdout, view=None):
+    """view: called with the queue directory once the queue runs (the queue
+    view), unless detach."""
     runlist = os.path.abspath(runlist)
     paths = read_runlist(runlist)
     base = os.path.dirname(runlist)
@@ -328,11 +330,11 @@ def start(runlist, assume_yes=False, dry_run=False, detach=False, cfg_path=None,
     return _validate_and_go(runlist, qdir, reg, settings, entries, existing=None,
                             assume_yes=assume_yes, dry_run=dry_run, detach=detach,
                             paused=paused, delete_results=delete_results, out=out,
-                            archive=existing)
+                            archive=existing, view=view)
 
 
 def resume(runlist, assume_yes=False, dry_run=False, detach=False, cfg_path=None,
-           delete_results=False, out=sys.stdout):
+           delete_results=False, out=sys.stdout, view=None):
     """Continue a queue that ended, failed, or whose runner was lost: run
     the entries still pending, plus those skipped or failed on a node."""
     runlist = os.path.abspath(runlist)
@@ -379,11 +381,11 @@ def resume(runlist, assume_yes=False, dry_run=False, detach=False, cfg_path=None
     queue['settings'] = settings
     return _validate_and_go(runlist, qdir, reg, settings, entries, existing=queue,
                             assume_yes=assume_yes, dry_run=dry_run, detach=detach,
-                            paused=False, delete_results=delete_results, out=out)
+                            paused=False, delete_results=delete_results, out=out, view=view)
 
 
 def _validate_and_go(runlist, qdir, reg, settings, entries, existing, assume_yes, dry_run,
-                     detach, paused, delete_results, out, archive=None):
+                     detach, paused, delete_results, out, archive=None, view=None):
     template = template_path(reg)
     checks = [check_entry(p, settings, reg, r, i, template, qdir) for p, r, i in entries]
     _say(out, '')
@@ -465,8 +467,10 @@ def _validate_and_go(runlist, qdir, reg, settings, entries, existing, assume_yes
     _say(out, 'spark: queue %s started by runner pid %s on %s%s'
          % (queue['queue_id'], queue.get('runner_pid'), queue.get('host'),
             ' (paused: "spark queue resume" starts it)' if paused else ''))
-    _say(out, 'spark: "spark queue status" to see it, "spark queue pause/halt" to stop it')
-    return 0
+    if detach or view is None:
+        _say(out, 'spark: "spark queue" to see it, "spark queue pause/halt" to stop it')
+        return 0
+    return view(qdir)
 
 
 def _new_queue(runlist, settings, entries):

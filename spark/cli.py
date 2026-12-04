@@ -93,11 +93,20 @@ def cmd_rl(args):
                              '"spark queue flags" once it runs')
         return runlist.resume(args.runlist, assume_yes=args.yes, dry_run=args.dry_run,
                               detach=args.detach, cfg_path=args.cfg,
-                              delete_results=args.delete_results)
+                              delete_results=args.delete_results, view=_queue_view_fn())
     return runlist.start(args.runlist, assume_yes=args.yes, dry_run=args.dry_run,
                          detach=args.detach, cfg_path=args.cfg, restart_spec=args.restart,
                          infmak_spec=args.infmak, paused=args.paused,
-                         delete_results=args.delete_results)
+                         delete_results=args.delete_results, view=_queue_view_fn())
+
+
+def _queue_view_fn(plain=False):
+    """The queue view on a terminal, else None (callers print the status)."""
+    from .tui import app
+    if plain or not app.available():
+        return None
+    from .tui import qapp
+    return lambda qdir: qapp.run(qdir)
 
 
 def cmd_runqueue(args):
@@ -112,7 +121,10 @@ def _flag(on, off):
 
 def cmd_queue(args):
     qdir = qcontrol.find_queue(args.list)
-    action = args.action or 'status'
+    action = args.action or 'view'
+    if action == 'view':
+        view = _queue_view_fn(getattr(args, 'plain', False))
+        return view(qdir) if view else qcontrol.status(qdir)
     if action == 'status':
         return qcontrol.status(qdir)
     if action in ('pause', 'resume', 'end'):
@@ -311,7 +323,10 @@ def build_parser():
                    help='the runlist file (default: the queue here, or the one this run '
                         'directory belongs to)')
     qsub = p.add_subparsers(dest='action', metavar='ACTION')
-    qsub.add_parser('status', help='the queue, run by run (default)')
+    q = qsub.add_parser('view', help='the queue view (default; q closes it, the queue '
+                                     'keeps going)')
+    q.add_argument('--plain', action='store_true', help='print the status instead')
+    qsub.add_parser('status', help='the queue, run by run, as plain text')
     qsub.add_parser('pause', help='pause once the current job ends')
     qsub.add_parser('resume', help='resume a paused queue')
     q = qsub.add_parser('halt', help='stop the current job (sw1.) and pause the queue')
@@ -359,7 +374,7 @@ def build_parser():
 
 
 def _default_queue_action(argv):
-    """`spark queue [-l RUNLIST]` means `spark queue ... status` (Python 2's
+    """`spark queue [-l RUNLIST]` means `spark queue ... view` (Python 2's
     argparse has no optional subcommands)."""
     if 'queue' not in argv or argv[0] != 'queue':
         return argv
@@ -373,7 +388,7 @@ def _default_queue_action(argv):
             i += 1
         else:
             return argv
-    return argv + ['status']
+    return argv + ['view']
 
 
 def main(argv=None):

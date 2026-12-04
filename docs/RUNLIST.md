@@ -5,7 +5,7 @@ one after another on one set of nodes, as the in-house `rl` ("runlist")
 tool does today. It extends [KICKOFF.md](KICKOFF.md); everything there
 (constraints, conventions, coexistence with `rj`) still applies.
 
-**Status: Q1 (queue engine and CLI) done; Q2 (queue view) and Q3 (queue form) to come.**
+**Status: Q1 (queue engine and CLI) and Q2 (queue view) done; Q3 (queue form) to come.**
 
 ---
 
@@ -327,7 +327,7 @@ The running entry and finished entries cannot be moved or removed.
 ### 8.1 CLI
 
 ```bash
-bin/spark rl runlist.dat              # validation report, then "Start the queue?" (Q3: the queue form)
+bin/spark rl runlist.dat              # validation report, "Start the queue?", then the queue view (Q3: the form)
 bin/spark rl -n runlist.dat           # dry run: validation report, nothing changed
 bin/spark rl -y runlist.dat           # no questions: settings from the last queue / default runjob.cfg
 bin/spark rl -y --cfg FILE runlist.dat   # queue settings from FILE
@@ -337,7 +337,7 @@ bin/spark rl -y --delete-results ...  # confirms deleting existing d3plot files 
 bin/spark rl -y -d runlist.dat        # return immediately
 bin/spark rl --resume runlist.dat     # continue an ended, failed or lost queue
 
-bin/spark queue                       # status (Q2: the queue view)
+bin/spark queue                       # the queue view (plain status without a terminal, or with --plain)
 bin/spark queue status                # plain-text status, for scripts
 bin/spark queue pause|resume|end
 bin/spark queue halt [-y]             # stop the current job (sw1.) and pause
@@ -406,23 +406,23 @@ This is the existing config form, extended:
    5  run   . .  /home/user/jobs/case05                             19m
  > 6  .     . .  /home/user/jobs/case06
    ...
- q quit  Enter job view  p pause  s stop job  H halt  u/d move  a add  x remove  c settings
+ q quit  Enter job view  p pause  s stop job  K kill job  H halt  u/d move  a add  x remove  r/i flags
 ```
 
 | Key | Action |
 |---|---|
 | `q` or Ctrl-C | Close the view. The queue keeps going. |
-| Up, Down, PgUp, PgDn | Select an entry |
+| Up, Down, PgUp, PgDn, Home, End | Select an entry. The selection follows the current run until you move it. |
 | Enter | Open the job view of the selected (or current) entry. `q` there comes back here. |
 | `p` | Pause / resume |
 | `s` | Stop the current job (`sw1.`), after a confirmation. The queue goes on. |
 | `K` | Force kill the current job, after a confirmation. The queue goes on. |
 | `H` | Halt: stop the current job and pause the queue, after a confirmation. |
 | `u` / `d` | Move the selected pending entry up / down |
-| `a` | Add a directory (path prompt) after the selected entry |
+| `a` | Add a directory after the selected entry: a path prompt (relative to the runlist's folder, Tab completes, Esc cancels) |
 | `x` | Remove the selected pending entry, after a confirmation |
 | `r` / `i` | Toggle restart / infmak on the selected pending entry |
-| `c` | Queue settings form (§8.2) |
+| `c` | Queue settings form (§8.2); comes with Q3. Until then: `spark queue settings`. |
 
 **Succeeded and failed runs are told apart at a glance.** The status column
 reads `ok` for outcome `normal` (and `stopped`, which the user asked for),

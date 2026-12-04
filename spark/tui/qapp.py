@@ -1,0 +1,348 @@
+# -*- coding: utf-8 -*-
+"""Curses front end of the queue view (docs/RUNLIST.md section 8.3).  Keys:
+
+  q, Ctrl-C        close the view; the queue keeps going
+  Up Down PgUp PgDn Home End   select a run
+  Enter            the job view of the selected run (q there comes back)
+  p                pause / resume the queue
+  s / K            stop (sw1.) / force kill the current job; the queue goes on
+  H                halt: stop the current job and pause the queue
+  u / d            move the selected run up / down (runs not started only)
+  a                add a directory after the selected run (path prompt)
+  x                remove the selected run (not started only)
+  r / i            toggle restart / infmak of the selected run
+
+s, K, H and x ask first (y confirms).  Every change goes through the same
+code as the CLI (spark.control, spark.qcontrol), in a background thread.
+"""
+from __future__ import absolute_import, division, print_function, unicode_literals
+
+import os
+import sys
+import time
+
+from .. import control, jobstate, qcontrol, qstate, sitecfg
+from ..errors import SparkError
+from . import app, qrender
+from .app import Action, init_screen, paint, read_escape
+from .qmodel import QueueView
+from .qrender import Prompt, QueueUi
+from .render import Popup
+
+REDRAW_EVERY = 1.0
+
+
+class _Lines(object):
+    """Shows each line an action prints; refusals in red."""
+
+    def __init__(self, ui):
+        self.ui = ui
+        self.buf = ''
+
+    def write(self, text):
+        self.buf += text
+        while '\n' in self.buf:
+            line, self.buf = self.buf.split('\n', 1)
+            if line.strip():
+                if line.startswith('spark: '):
+                    line = line[len('spark: '):]
+                self.ui.message = (line, 'bad' if line.startswith('refused') else 'warn')
+
+    def flush(self):
+        pass
+
+
+class QueueAction(Action):
+    def run(self):
+        out = _Lines(self.ui)
+        try:
+            self.fn(out)
+        except SparkError as exc:
+            self.ui.message = ('%s failed: %s' % (self.name, exc.message), 'bad')
+        except Exception as exc:              # never take the view down
+            self.ui.message = ('%s failed: %s' % (self.name, exc), 'bad')
+
+
+def complete_path(text, base):
+    """Tab completion of a directory path (relative to base)."""
+    expanded = os.path.expanduser(text)
+    full = expanded if os.path.isabs(expanded) else os.path.join(base, expanded)
+    head, tail = os.path.split(full)
+    try:
+        names = sorted(n for n in os.listdir(head or '/')
+                       if n.startswith(tail) and os.path.isdir(os.path.join(head, n))
+                       and not n.startswith('.'))
+    except OSError:
+        return text
+    if not names:
+        return text
+    common = os.path.commonprefix(names)
+    done = common + ('/' if len(names) == 1 else '')
+    return text[:len(text) - len(tail)] + done
+
+
+class QueueApp(object):
+    def __init__(self, qdir, settings=None):
+        self.qdir = qdir
+        self.settings = settings or sitecfg.load_settings()
+        self.qv = QueueView(qdir, self.settings)
+        self.ui = QueueUi()
+        self.action = None
+        self.attrs = {}
+        self.scr = None
+        self.open_job = None          # run dir to open in the job view
+        self.popup_data = None        # request data for the open popup's action
+
+    # -- loop ----------------------------------------------------------------
+    def draw(self, scr):
+        height, width = scr.getmaxyx()
+        paint(scr, qrender.screen(self.qv, self.ui, width, height), self.attrs)
+
+    def main(self, scr):
+        import curses
+        self.scr = scr
+        self.attrs = init_screen(scr)
+        self.qv.refresh()
+        self._select_current()
+        last_draw, dirty = 0.0, True
+        while True:
+            now = time.time()
+            if dirty or now - last_draw >= REDRAW_EVERY:
+                self.draw(scr)
+                last_draw, dirty = now, False
+            try:
+                ch = scr.getch()
+            except KeyboardInterrupt:
+                return
+            if ch == -1:
+                dirty = self.qv.refresh() or dirty
+                if self.ui.follow:
+                    self._select_current()
+                continue
+            if ch == 27:
+                ch = read_escape(scr)
+            if ch == curses.KEY_RESIZE:
+                scr.clear()
+                dirty = True
+                continue
+            if self.key(ch) == 'quit':
+                return
+            if self.open_job:
+                run_dir, self.open_job = self.open_job, None
+                self.job_view(scr, run_dir)
+            self.qv.refresh()
+            dirty = True
+
+    def job_view(self, scr, run_dir):
+        """The job view in the same terminal; its q comes back here."""
+        job = app.App(run_dir, self.settings)
+        try:
+            job.main(scr)
+        except KeyboardInterrupt:
+            pass
+        self.attrs = init_screen(scr)
+        scr.clear()
+
+    def _select_current(self):
+        cur = self.qv.current_entry()
+        if cur is not None:
+            self.ui.selected = self.qv.entries.index(cur)
+        else:
+            pending = [i for i, e in enumerate(self.qv.entries)
+                       if e.get('status') == qstate.PENDING]
+            self.ui.selected = pending[0] if pending else max(0, len(self.qv.entries) - 1)
+
+    # -- keys ------------------------------------------------------------------
+    def selected(self):
+        entries = self.qv.entries
+        if not entries:
+            return None
+        return entries[max(0, min(self.ui.selected, len(entries) - 1))]
+
+    def key(self, ch):
+        import curses
+        ui = self.ui
+        if ui.prompt is not None:
+            return self.prompt_key(ch)
+        if ui.popup is not None:
+            popup, ui.popup = ui.popup, None
+            if popup.action and ch in (ord('y'), ord('Y')):
+                self.do(popup.action, **(self.popup_data or {}))
+            elif popup.action:
+                ui.message = ('nothing done', 'dim')
+            return None
+        if ch in (ord('q'), ord('Q'), 3):
+            return 'quit'
+        page = max(1, self._height() - 12)
+        n = len(self.qv.entries)
+        if ch in (curses.KEY_UP, curses.KEY_DOWN, curses.KEY_PPAGE, curses.KEY_NPAGE,
+                  curses.KEY_HOME, curses.KEY_FIND, curses.KEY_END, curses.KEY_SELECT,
+                  ord('g'), ord('G')):
+            ui.follow = False
+        if ch == curses.KEY_UP:
+            ui.selected = max(0, ui.selected - 1)
+        elif ch == curses.KEY_DOWN:
+            ui.selected = min(max(0, n - 1), ui.selected + 1)
+        elif ch == curses.KEY_PPAGE:
+            ui.selected = max(0, ui.selected - page)
+        elif ch == curses.KEY_NPAGE:
+            ui.selected = min(max(0, n - 1), ui.selected + page)
+        elif ch in (curses.KEY_HOME, curses.KEY_FIND, ord('g')):
+            ui.selected = 0
+        elif ch in (curses.KEY_END, curses.KEY_SELECT, ord('G')):
+            ui.selected = max(0, n - 1)
+        elif ch in (10, 13, curses.KEY_ENTER):
+            self.enter()
+        elif ch == ord('k'):
+            ui.message = ('force kill is a capital K (shift-k)', 'dim')
+        elif ch in (ord('p'), ord('s'), ord('K'), ord('H'), ord('u'), ord('d'), ord('a'),
+                    ord('x'), ord('r'), ord('i')):
+            self.edit_key(chr(ch))
+        return None
+
+    def _height(self):
+        try:
+            import curses
+            return curses.LINES
+        except Exception:
+            return 24
+
+    def enter(self):
+        e = self.selected()
+        if e is None:
+            return
+        if not e.get('job_id') or not jobstate.read_state(e['path']):
+            self.ui.message = ('#%d has not run yet' % (self.ui.selected + 1), 'dim')
+            return
+        state = jobstate.read_state(e['path']) or {}
+        if state.get('job_id') != e.get('job_id'):
+            self.ui.message = ('showing the newer job %s in %s' % (state.get('job_id'),
+                                                                  e['path']), 'warn')
+        self.open_job = e['path']
+
+    def edit_key(self, k):
+        ui, qv = self.ui, self.qv
+        if not qv.live():
+            ui.message = ('the queue is %s; "spark rl --resume" continues it'
+                          % qstate.describe(qv.queue)
+                          if not qv.runner_lost() else
+                          'the queue runner is gone; "spark rl --resume" restarts it',
+                          'warn')
+            return
+        cur = qv.current_entry()
+        sel = self.selected()
+        self.popup_data = None
+        if k == 'p':
+            self.do('resume' if qv.queue.get('paused') else 'pause')
+        elif k in ('s', 'K', 'H'):
+            if cur is None:
+                ui.message = ('no run is going', 'dim')
+                return
+            n = qv.entries.index(cur) + 1
+            if k == 's':
+                ui.popup = Popup('stop', 'Stop run #%d gracefully?' % n,
+                                 [cur['path'], '',
+                                  'Writes sw1. to d3kil.  The queue goes on with the',
+                                  'next run when this one ends.  (H also pauses it.)'],
+                                 yes='stop this run', no='keep running')
+            elif k == 'K':
+                ui.popup = Popup('kill', 'Force kill run #%d?' % n,
+                                 [cur['path'], '',
+                                  'Ctrl-C twice to mpirun, then license release; no',
+                                  'restart dump.  The queue goes on with the next run.'],
+                                 style='bad', yes='kill this run', no='keep running')
+            else:
+                ui.popup = Popup('halt', 'Halt the queue?',
+                                 ['Stops run #%d (sw1. to d3kil) and pauses the queue:' % n,
+                                  'nothing else starts until you resume it (p).'],
+                                 yes='stop and pause', no='go back')
+        elif k == 'a':
+            ui.prompt = Prompt('Add directory:', 'add')
+        elif sel is None:
+            return
+        elif sel.get('status') != qstate.PENDING:
+            ui.message = ('#%d has %s; only runs that have not started can change'
+                          % (ui.selected + 1, 'started' if sel.get('status') ==
+                             qstate.E_RUNNING else 'run'), 'dim')
+        elif k in ('u', 'd'):
+            to = ui.selected + (0 if k == 'u' else 2)       # 1-based target
+            if to < qv.first_movable() + 1 or to > len(qv.entries):
+                ui.message = ('cannot move it further %s' % ('up' if k == 'u' else 'down'),
+                              'dim')
+                return
+            ui.selected, ui.follow = to - 1, False
+            self.do('mv', entry=sel['path'], to=to)
+        elif k == 'x':
+            ui.popup = Popup('rm', 'Remove run #%d from the queue?' % (ui.selected + 1),
+                             [sel['path'], '', 'Its folder is not touched.'],
+                             yes='remove', no='keep it')
+            self.popup_data = {'entry': sel['path']}
+        elif k == 'r':
+            self.do('flags', entry=sel['path'], restart=not sel.get('restart'))
+        elif k == 'i':
+            self.do('flags', entry=sel['path'], infmak=not sel.get('infmak'))
+
+    def prompt_key(self, ch):
+        import curses
+        p = self.ui.prompt
+        if ch in (27, 3):
+            self.ui.prompt = None
+            self.ui.message = ('nothing added', 'dim')
+        elif ch in (10, 13, curses.KEY_ENTER):
+            self.ui.prompt = None
+            text = p.text.strip()
+            if text:
+                at = max(self.ui.selected + 2, self.qv.first_movable() + 1)
+                self.do('add', path=text, at=at)
+        elif ch in (curses.KEY_BACKSPACE, 127, 8):
+            p.text = p.text[:-1]
+        elif ch == 9:
+            p.text = complete_path(p.text, os.path.dirname(self.qv.queue.get('runlist', '/')))
+        elif 32 <= ch < 127:
+            p.text += chr(ch)
+        return None
+
+    # -- actions -----------------------------------------------------------------
+    def do(self, action, **data):
+        if self.action is not None and self.action.is_alive():
+            self.ui.message = ('still working on the previous request', 'warn')
+            return
+        qdir, settings = self.qdir, self.settings
+        cur = self.qv.current_entry()
+        if action in ('stop', 'kill'):
+            if cur is None:
+                self.ui.message = ('no run is going', 'dim')
+                return
+            run_dir = cur['path']
+            if action == 'stop':
+                fn = lambda out: control.stop(run_dir, assume_yes=True, out=out)
+            else:
+                fn = lambda out: control.kill(run_dir, assume_yes=True, out=out,
+                                              settings=settings)
+        else:
+            fn = lambda out: qcontrol.request(qdir, action, out=out, **data)
+        self.ui.message = ('%s requested...' % action, 'warn')
+        self.action = QueueAction(self.ui, action, fn)
+        self.action.start()
+
+
+def run(qdir, out=sys.stdout):
+    import curses
+    if not qstate.read_queue(qdir):
+        raise SparkError('cannot read the queue in %s' % qdir)
+    view = QueueApp(qdir)
+    try:
+        curses.wrapper(view.main)
+    except KeyboardInterrupt:
+        pass
+    if view.action is not None and view.action.is_alive():
+        view.action.join(qcontrol.ACK_TIMEOUT)
+    queue = qstate.read_queue(qdir) or {}
+    if queue.get('status') in qstate.ACTIVE:
+        out.write('spark: left queue %s %s.  "spark queue" to return.\n'
+                  % (queue.get('queue_id'), qcontrol.state_line(queue)))
+    else:
+        out.write('spark: queue %s %s; %s\n' % (queue.get('queue_id'), qstate.describe(queue),
+                                                qstate.summary(queue)))
+    out.flush()
+    return 0
