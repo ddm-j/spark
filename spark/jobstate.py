@@ -212,10 +212,11 @@ def same_process(pid, starttime):
     return starttime is None or stat[1] == starttime
 
 
-def liveness(state, lost_after=None, now=None):
-    """ALIVE / LOST / UNVERIFIED for an active job's supervisor."""
+def liveness(state, lost_after=None, now=None, who='supervisor'):
+    """ALIVE / LOST / UNVERIFIED for an active job's supervisor (or, with
+    who='runner', a runlist's queue runner: same keys with that prefix)."""
     if state.get('host') == short_host():
-        ok = same_process(state.get('supervisor_pid'), state.get('supervisor_starttime'))
+        ok = same_process(state.get(who + '_pid'), state.get(who + '_starttime'))
         return ALIVE if ok else LOST
     if lost_after is None:
         lost_after = sitecfg.SETTING_DEFAULTS['lost_after']

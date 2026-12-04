@@ -146,6 +146,16 @@ class Layout(ViewCase):
                   '40487 (SOL+487) x', '+ = LS-DYNA stopped printing',
                   's stop (sw1.)', 'K kill'):
             self.assertIn(s, text)
+        self.assertNotIn('runlist', text)
+
+    def test_runlist_position_in_header(self):
+        self.write_state()
+        jobstate.write_json(jobstate.path(self.dir, 'job.json'),
+                            {'job_id': 'J1', 'version_label': 'R14.2 single',
+                             'queue': {'queue_id': 'q1', 'number': 4, 'total': 30}})
+        self.log(lines=100)
+        self.assertIn('spark  J1  runlist 4/30', self.text(self.view(), w=100))
+        self.assertNotIn('runlist', self.text(self.view(), w=80))
 
     def test_every_size(self):
         self.write_state()

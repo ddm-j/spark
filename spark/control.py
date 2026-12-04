@@ -187,13 +187,23 @@ def ls(out=sys.stdout, settings=None):
                      time.strftime('%m-%d %H:%M', time.localtime(start)),
                      _elapsed(end - start) if state.get('started_at') else '-',
                      run_dir))
+    from .qcontrol import ls_rows
+    queues = ls_rows(settings)
     if not rows:
         _say(out, 'no spark jobs')
-        return 0
-    header = ('JOB', 'STATE', 'NODES', 'VERSION', 'STARTED', 'ELAPSED', 'DIRECTORY')
-    widths = [max(len(r[i]) for r in rows + [header]) for i in range(6)]
-    fmt = '  '.join('%%-%ds' % w for w in widths) + '  %s'
-    _say(out, fmt % header)
-    for r in sorted(rows, key=lambda r: r[0]):
-        _say(out, fmt % r)
+    else:
+        header = ('JOB', 'STATE', 'NODES', 'VERSION', 'STARTED', 'ELAPSED', 'DIRECTORY')
+        widths = [max(len(r[i]) for r in rows + [header]) for i in range(6)]
+        fmt = '  '.join('%%-%ds' % w for w in widths) + '  %s'
+        _say(out, fmt % header)
+        for r in sorted(rows, key=lambda r: r[0]):
+            _say(out, fmt % r)
+    if queues:
+        _say(out, '')
+        header = ('QUEUE', 'STATE', 'DONE', 'NODES', 'RUNLIST')
+        widths = [max(len(r[i]) for r in queues + [header]) for i in range(4)]
+        fmt = '  '.join('%%-%ds' % w for w in widths) + '  %s'
+        _say(out, fmt % header)
+        for r in sorted(queues, key=lambda r: r[0]):
+            _say(out, fmt % r)
     return 0

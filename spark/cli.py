@@ -6,8 +6,8 @@ import argparse
 import os
 import sys
 
-from . import (__version__, cfg, command, control, defaults, follow, launch, legacy_run, registry,
-               sitecfg, supervisor)
+from . import (__version__, cfg, command, control, defaults, follow, launch, legacy_run, qcontrol,
+               registry, runlist, sitecfg, supervisor)
 from .errors import ConfigError, SparkError
 
 
@@ -84,6 +84,89 @@ def cmd_ls(args):
 def cmd_supervise(args):
     supervisor.daemon_main(args.dir)
     return 0
+
+
+def cmd_rl(args):
+    if args.resume:
+        if args.restart or args.infmak or args.paused:
+            raise SparkError('--resume keeps the queue\'s own flags; change them with '
+                             '"spark queue flags" once it runs')
+        return runlist.resume(args.runlist, assume_yes=args.yes, dry_run=args.dry_run,
+                              detach=args.detach, cfg_path=args.cfg,
+                              delete_results=args.delete_results)
+    return runlist.start(args.runlist, assume_yes=args.yes, dry_run=args.dry_run,
+                         detach=args.detach, cfg_path=args.cfg, restart_spec=args.restart,
+                         infmak_spec=args.infmak, paused=args.paused,
+                         delete_results=args.delete_results)
+
+
+def cmd_runqueue(args):
+    from . import qrunner
+    qrunner.daemon_main(args.dir)
+    return 0
+
+
+def _flag(on, off):
+    return True if on else (False if off else None)
+
+
+def cmd_queue(args):
+    qdir = qcontrol.find_queue(args.list)
+    action = args.action or 'status'
+    if action == 'status':
+        return qcontrol.status(qdir)
+    if action in ('pause', 'resume', 'end'):
+        return qcontrol.request(qdir, action)
+    if action == 'halt':
+        return qcontrol.halt(qdir, assume_yes=args.yes)
+    if action == 'export':
+        return qcontrol.export(qdir, args.file)
+    if action == 'add':
+        return qcontrol.request(qdir, 'add', path=os.path.abspath(args.dir), at=args.at,
+                                restart=args.restart, infmak=args.infmak)
+    if action == 'rm':
+        return qcontrol.request(qdir, 'rm', entry=_entry_ref(args.entry))
+    if action == 'mv':
+        return qcontrol.request(qdir, 'mv', entry=_entry_ref(args.entry), to=args.to)
+    if action == 'flags':
+        return qcontrol.request(qdir, 'flags', entry=_entry_ref(args.entry),
+                                restart=_flag(args.restart, args.no_restart),
+                                infmak=_flag(args.infmak, args.no_infmak))
+    if action == 'settings':
+        data = {}
+        if args.cfg:
+            data = runlist.settings_from_cfg(os.path.abspath(args.cfg), registry.load())
+        if args.nodes:
+            data['nodes'] = _nodes(args.nodes)
+        if args.dyna_version:
+            data['version'] = args.dyna_version
+        if args.memory is not None:
+            data['memory'] = args.memory
+        clean = _flag(args.clean, args.no_clean)
+        if clean is not None:
+            data['cleand'] = clean
+        if not data:
+            raise SparkError('nothing to change',
+                             hint='Give --nodes, --version, --memory, --clean/--no-clean '
+                                  'or --cfg FILE.')
+        return qcontrol.request(qdir, 'settings', **data)
+    raise SparkError('unknown queue action %s' % action)
+
+
+def _entry_ref(text):
+    """A number stays a number; a path is made absolute here, since the
+    runner resolves relative paths against the runlist's directory."""
+    return text if text.isdigit() else os.path.realpath(text)
+
+
+def _nodes(text):
+    nodes = []
+    for item in text.replace(',', ' ').split():
+        item = item.lower().lstrip('n')
+        if not item.isdigit():
+            raise SparkError('bad node %s (use e.g. 5,6 or n005,n006)' % item)
+        nodes.append(int(item))
+    return sorted(set(nodes))
 
 
 def cmd_check(args):
@@ -200,6 +283,71 @@ def build_parser():
     p.add_argument('dir')
     p.set_defaults(func=cmd_supervise)
 
+    p = sub.add_parser('rl', help='run a runlist: one run directory per line, one after '
+                                  'another (like rl)')
+    p.add_argument('runlist', help='the runlist file (e.g. runlist.dat)')
+    p.add_argument('-y', '--yes', action='store_true', help='do not ask before starting')
+    p.add_argument('-n', '--dry-run', action='store_true',
+                   help='validate every run and show what would happen; change nothing')
+    p.add_argument('-d', '--detach', action='store_true', help='return right after starting')
+    p.add_argument('--cfg', metavar='FILE',
+                   help='take the queue settings (nodes, version, memory, clean) from this '
+                        'runjob.cfg (default: the last queue from this runlist, else the '
+                        'default runjob.cfg)')
+    p.add_argument('--restart', metavar='LIST',
+                   help='runs to restart from d3dump01: numbers or paths, comma-separated')
+    p.add_argument('--infmak', metavar='LIST', help='runs that use infmak (as --restart)')
+    p.add_argument('--paused', action='store_true',
+                   help='start the queue paused ("spark queue resume" starts the first run)')
+    p.add_argument('--delete-results', action='store_true',
+                   help='confirm that the cleanup may delete existing d3plot results')
+    p.add_argument('--resume', action='store_true',
+                   help='continue the queue from this runlist (after it ended, failed, or '
+                        'its runner was lost)')
+    p.set_defaults(func=cmd_rl)
+
+    p = sub.add_parser('queue', help='show or change a runlist queue')
+    p.add_argument('-l', '--list', metavar='RUNLIST',
+                   help='the runlist file (default: the queue here, or the one this run '
+                        'directory belongs to)')
+    qsub = p.add_subparsers(dest='action', metavar='ACTION')
+    qsub.add_parser('status', help='the queue, run by run (default)')
+    qsub.add_parser('pause', help='pause once the current job ends')
+    qsub.add_parser('resume', help='resume a paused queue')
+    q = qsub.add_parser('halt', help='stop the current job (sw1.) and pause the queue')
+    q.add_argument('-y', '--yes', action='store_true', help='do not ask for confirmation')
+    qsub.add_parser('end', help='end a paused queue (the runs left stay pending)')
+    q = qsub.add_parser('add', help='add a run directory')
+    q.add_argument('dir')
+    q.add_argument('--at', type=int, metavar='N', help='position (default: last)')
+    q.add_argument('--restart', action='store_true', help='restart from d3dump01')
+    q.add_argument('--infmak', action='store_true', help='use infmak')
+    q = qsub.add_parser('rm', help='remove a run that has not started')
+    q.add_argument('entry', help='number or path')
+    q = qsub.add_parser('mv', help='move a run that has not started')
+    q.add_argument('entry', help='number or path')
+    q.add_argument('--to', type=int, required=True, metavar='N', help='new position')
+    q = qsub.add_parser('flags', help='restart/infmak of a run that has not started')
+    q.add_argument('entry', help='number or path')
+    q.add_argument('--restart', action='store_true')
+    q.add_argument('--no-restart', action='store_true')
+    q.add_argument('--infmak', action='store_true')
+    q.add_argument('--no-infmak', action='store_true')
+    q = qsub.add_parser('settings', help='change the settings for the runs not started yet')
+    q.add_argument('--nodes', metavar='LIST', help='e.g. 5,6 or n005,n006')
+    q.add_argument('--version', dest='dyna_version', metavar='KEY', help='LS-DYNA version key')
+    q.add_argument('--memory', type=int, metavar='MWORDS')
+    q.add_argument('--clean', action='store_true')
+    q.add_argument('--no-clean', action='store_true')
+    q.add_argument('--cfg', metavar='FILE', help='take all four from this runjob.cfg')
+    q = qsub.add_parser('export', help='write the runs not finished yet as a plain runlist')
+    q.add_argument('file', nargs='?', help='output file (default: standard output)')
+    p.set_defaults(func=cmd_queue)
+
+    p = sub.add_parser('_runqueue')
+    p.add_argument('dir')
+    p.set_defaults(func=cmd_runqueue)
+
     p = sub.add_parser('check', help='show how rj and spark read runjob.cfg')
     p.add_argument('cfg', nargs='?', default='runjob.cfg')
     p.set_defaults(func=cmd_check)
@@ -210,8 +358,27 @@ def build_parser():
     return parser
 
 
+def _default_queue_action(argv):
+    """`spark queue [-l RUNLIST]` means `spark queue ... status` (Python 2's
+    argparse has no optional subcommands)."""
+    if 'queue' not in argv or argv[0] != 'queue':
+        return argv
+    rest, i = argv[1:], 0
+    while i < len(rest):
+        if rest[i] in ('-l', '--list'):
+            i += 2
+        elif rest[i].startswith('-'):
+            if rest[i] in ('-h', '--help'):
+                return argv
+            i += 1
+        else:
+            return argv
+    return argv + ['status']
+
+
 def main(argv=None):
     parser = build_parser()
+    argv = _default_queue_action(list(sys.argv[1:] if argv is None else argv))
     args = parser.parse_args(argv)
     if not getattr(args, 'func', None):
         parser.print_help()

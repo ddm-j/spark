@@ -11,6 +11,8 @@
 #   SPARK_STUB_BUSY_WHILE  if set, hosts in SPARK_STUB_BUSY are busy only while
 #                          this file exists (lets a test free the node later)
 #   SPARK_STUB_DOWN        space-separated hosts that are unreachable (exit 255)
+#   SPARK_STUB_DOWN_WHILE  if set, hosts in SPARK_STUB_DOWN are down only while
+#                          this file exists (lets a test take a node down later)
 
 log() {
     if [ -n "$SPARK_STUB_LOG" ]; then echo "$*" >> "$SPARK_STUB_LOG"; fi
@@ -29,6 +31,7 @@ shift
 log "ssh $host $*"
 
 for d in $SPARK_STUB_DOWN; do
+    if [ -n "$SPARK_STUB_DOWN_WHILE" ] && [ ! -e "$SPARK_STUB_DOWN_WHILE" ]; then break; fi
     if [ "$d" = "$host" ]; then
         echo "ssh: connect to host $host port 22: No route to host" >&2
         exit 255

@@ -174,6 +174,9 @@ def _field(label, segments):
 def header(view, ui, width):
     job = view.state.get('job_id') or '-'
     left = ' spark  %s ' % job
+    queue = view.job.get('queue') if view.job.get('job_id') == view.state.get('job_id') else None
+    if queue and queue.get('number') and width >= 90:
+        left += ' runlist %d/%d ' % (queue['number'], queue.get('total') or 0)
     tabs = []
     for i, tab in enumerate(TABS):
         name = ' %d %s ' % (i + 1, tab.capitalize())

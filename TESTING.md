@@ -367,3 +367,102 @@ $SPARK run
 
 - [ ] Anything you would want in the form that is missing (e.g. a
   per-node RAM check, remembering the last version used)?
+
+# Runlist Q1 cluster checklist (queue engine and CLI)
+
+Same checkout and `$SPARK` as before. You need three copies of a **small**
+job (a few minutes each), e.g. `~/rltest/case01..case03`, each with `dyn.k`.
+Give one of them a `runjob.cfg` with a different memory, and leave one
+without a `runjob.cfg`.
+
+```bash
+cd ~/rltest
+printf 'case01\ncase02\n%s/case03\n' $PWD > runlist.dat
+```
+
+## 30. Test suite and dry run
+
+```bash
+tests/run_tests.sh local       # from the checkout: expect "OK"
+$SPARK rl -n runlist.dat
+```
+
+- [ ] Every run is listed with how its `runjob.cfg` compares to the queue
+  settings ("matches", "differs: memory 800", "no runjob.cfg").
+- [ ] The settings line shows where they came from (the default runjob.cfg).
+- [ ] Nothing is written: no `.spark/queues`, no new `runjob.cfg`.
+- [ ] `rm case02/dyn.k` (keep a copy): the dry run marks it `! dyn.k not
+  found` and `spark rl -y` refuses to start. Put it back.
+
+## 31. A whole queue
+
+```bash
+$SPARK rl -y -d --cfg case01/runjob.cfg runlist.dat
+$SPARK queue                   # repeat while it runs
+$SPARK ls
+```
+
+- [ ] The runs go one at a time, in order; `spark queue` shows `ok` for
+  each finished one, `run` with the wall time for the current one.
+- [ ] `spark attach case02` while it runs: the job view header says
+  `runlist 2/3` (on a terminal 90+ columns wide).
+- [ ] At the end: `3 runs: 3 ok`; each folder's `runjob.cfg` has the queue's
+  memory; the one that differed has its old file in `.spark/runjob.cfg.bak`.
+- [ ] **`rj` in one of the folders runs with the written `runjob.cfg`.**
+
+## 32. Stop, kill, pause, halt
+
+```bash
+$SPARK rl -y -d runlist.dat    # again (no --cfg: reuses the last settings)
+```
+
+- [ ] Running it again asks for `--delete-results` (the runs have d3plot
+  files now). Add it.
+- [ ] `spark stop -y case01` stops run 1 (`stopped (sw1.)`), and run 2 starts.
+- [ ] `spark queue pause` during run 2: "pausing"; when run 2 ends, run 3
+  does not start and the state is `paused`. `spark queue resume` starts it.
+- [ ] Start again; `spark queue halt` during run 1: it stops, and the queue
+  pauses. `spark queue end` ends it; `spark rl --resume -y -d runlist.dat`
+  runs the rest.
+- [ ] `spark kill -y case02` during run 2: `FAIL killed`, and the queue goes
+  on to run 3.
+
+## 33. Editing the queue
+
+```bash
+$SPARK rl -y -d --paused --delete-results runlist.dat
+$SPARK queue mv 3 --to 1
+$SPARK queue rm case02
+$SPARK queue add case02 --at 2
+$SPARK queue settings --memory 600
+$SPARK queue export
+$SPARK queue resume
+```
+
+- [ ] Each command prints what it did; `spark queue` shows the new order.
+- [ ] `spark queue add` of a directory without `dyn.k` is refused with the
+  reason.
+- [ ] Once a run has started, `rm`/`mv` on it are refused.
+- [ ] The runs pick up memory 600 in their `runjob.cfg`.
+
+## 34. Unreachable node (please do this one on a node you can make unreachable, or skip)
+
+- [ ] With a node in the queue settings that cannot be reached, `spark rl`
+  refuses to start (nothing written).
+- [ ] If a node becomes unreachable mid-queue, the next run is `FAIL not
+  started: n0xx unreachable`, the rest `skip`, and the queue is
+  `FAILED: ...`. Once the node is back, `spark rl --resume` runs them.
+
+## 35. Runner lost
+
+```bash
+$SPARK rl -y -d --delete-results runlist.dat
+kill -9 <runner pid from "spark queue">     # while run 1 is running
+$SPARK queue                   # "runner lost"
+$SPARK rl -y -d --resume runlist.dat
+```
+
+- [ ] Run 1 keeps running through all of this, and the resumed queue
+  carries on with run 2 when it ends.
+- [ ] From another host that sees the directory, `spark queue pause` and
+  `spark queue resume` work.

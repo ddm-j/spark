@@ -6,9 +6,11 @@ replace it. The two tools share only `runjob.cfg`, and spark never modifies
 rj's binary or files. See [docs/KICKOFF.md](docs/KICKOFF.md) for the full
 brief.
 
-**Status: Phase 4 (config form).** Phase 1 added the core library and compat
-mode, Phase 2 detached runs, Phase 3 the job view. Runlists (queues of
-jobs, like `rl`) are designed in [docs/RUNLIST.md](docs/RUNLIST.md).
+**Status: runlists, phase Q1 (queue engine and CLI).** Phase 1 added the
+core library and compat mode, Phase 2 detached runs, Phase 3 the job view,
+Phase 4 the config form. Runlists (queues of jobs, like `rl`) are designed
+in [docs/RUNLIST.md](docs/RUNLIST.md); the queue view (Q2) and queue form
+(Q3) come next.
 
 ## Requirements
 
@@ -27,7 +29,7 @@ bin/spark attach [dir]        # open the job view (q quits; the job keeps runnin
 bin/spark attach --plain      # plain `tail -f`-style output instead (Ctrl-C detaches)
 bin/spark stop [dir]          # graceful stop: sw1. to d3kil (asks first; -y to skip)
 bin/spark kill [dir]          # force kill, then license cleanup (asks first; -y to skip)
-bin/spark ls                  # your jobs, in all directories
+bin/spark ls                  # your jobs (and runlist queues), in all directories
 
 bin/spark run --compat -y     # foreground, exactly like runjob v2.08
 bin/spark check               # how rj and spark each read ./runjob.cfg
@@ -145,6 +147,49 @@ One screen to watch and manage a job. Closing it never affects the job.
 - **Plain ASCII on purpose:** the view works on any terminal, including PuTTY. It needs at least 50x12 characters.
 - **Without a terminal** (e.g. in a script), `spark attach` and `spark run -y` fall back to the plain output.
 
+### Runlists (`spark rl`)
+
+`spark rl runlist.dat` runs a list of run directories one after another on
+one set of nodes, like `rl`. The file has one directory per line: absolute,
+or relative to the runlist's own directory. The full design is in
+[docs/RUNLIST.md](docs/RUNLIST.md).
+
+```bash
+bin/spark rl -n runlist.dat           # dry run: check every run, change nothing
+bin/spark rl runlist.dat              # the same report, then "Start the queue?"
+bin/spark rl -y -d runlist.dat        # start without asking, return at once
+bin/spark rl -y --cfg team.cfg --restart 4 runlist.dat
+bin/spark queue                       # status, run by run (ok / FAIL / skip)
+bin/spark queue pause                 # pause after the current job; resume continues
+bin/spark queue halt                  # stop the current job (sw1.) and pause
+bin/spark queue add DIR | rm N | mv N --to M | flags N --restart
+bin/spark queue settings --memory 800 # for the runs not started yet
+bin/spark rl --resume runlist.dat     # continue an ended, failed or lost queue
+```
+
+- **One config for the whole queue.** Nodes, version, memory and clean
+  come from `--cfg FILE`, else the last queue from this runlist, else the
+  default runjob.cfg. Each run's `runjob.cfg` is written from them when the
+  run starts (old file in `.spark/runjob.cfg.bak`), so `rj` there later runs
+  the same way. Restart and infmak are set per run (`--restart`/`--infmak`
+  with numbers or paths, or `spark queue flags`).
+- **Everything is checked first:** `dyn.k`, the restart dump, the path, the
+  cfg rj would read, the nodes. Runs that would lose `d3plot` results to the
+  cleanup need an extra confirmation (`--delete-results` with `-y`).
+- **The queue goes on** after an error, a stop (`spark stop`) or a kill of
+  the current job, and past a run that cannot start (e.g. its `dyn.k` is
+  gone), as `rl` does. A **node that is unreachable** when a run is due to
+  start fails the whole queue; the runs left are marked skipped, and
+  `spark rl --resume` runs them once the node is back.
+- **Each run is an ordinary spark job:** `spark attach`, `stop` and `kill`
+  work in its directory, and the job view shows `runlist 4/30`.
+- **The queue runner is detached** like a job's supervisor. If it dies, the
+  current job keeps running; `spark rl --resume` takes it over.
+- **Files:** `.spark/queues/<runlist name>/` next to the runlist holds
+  `queue.json`, `requests/`, `runner.log` and `history/`. spark never writes
+  to the runlist file itself; `spark queue export` writes the runs not yet
+  finished as a plain runlist.
+
 ### Compat mode (`spark run --compat -y`)
 
 `spark run --compat -y` builds the same command line as runjob v2.08, byte
@@ -208,6 +253,9 @@ spark/                 cfg.py (legacy + strict parsers), fortran.py (gfortran re
                        parse_dyna.py (LS-DYNA output), follow.py (plain attach),
                        cli.py, proc.py, sitecfg.py
                        defaults.py (default runjob.cfg), cfgwrite.py (saving runjob.cfg)
+                       runlist.py (spark rl: parse, validate, start/resume),
+                       qstate.py (queue files), qrunner.py (queue runner),
+                       qcontrol.py (spark queue)
 spark/tui/             job view: model.py (what), render.py (layout), app.py (curses);
                        form.py (config form)
 site/                  default SPARK_DYNA_HOME (versions.ini, defaults.cfg, spark.ini)

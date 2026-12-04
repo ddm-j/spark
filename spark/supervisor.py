@@ -230,7 +230,8 @@ class Supervisor(object):
         statuses = cluster.query_nodes(self.job['config']['nodes'])
         dead = [s for s in statuses if s.state == cluster.UNREACHABLE]
         if dead:
-            self.finish(FAILED, '; '.join(s.describe() for s in dead))
+            # failure='nodes' tells a runlist this is not about this run
+            self.finish(FAILED, '; '.join(s.describe() for s in dead), failure='nodes')
             return
         busy = [s.describe() for s in statuses if s.state == cluster.BUSY]
         if busy:

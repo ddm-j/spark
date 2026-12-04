@@ -133,6 +133,26 @@ def start(cwd, dry_run=False, detach=False, out=sys.stdout, attach=None):
         _say(out, 'dry run: nothing was deleted or launched')
         return 0
 
+    job_id, state = submit(cwd, plan, do_clean)
+    _say(out, 'spark: job %s started by supervisor pid %s on %s'
+         % (job_id, state.get('supervisor_pid'), state.get('host')))
+    if busy:
+        _say(out, 'spark: waiting for busy nodes: %s' % '; '.join(s.describe() for s in busy))
+    _say(out, 'spark: output goes to %s' % os.path.join(cwd, jobstate.LOG_NAME))
+    _say(out, 'spark: "spark attach" to follow, "spark stop" / "spark kill" to end it')
+    if detach:
+        return 0
+    _say(out, '')
+    attach = attach or (lambda run_dir, out, from_start:
+                        follow.follow(run_dir, out=out, from_start=from_start))
+    return attach(cwd, out, True)
+
+
+def submit(cwd, plan, do_clean, queue=None):
+    """Write job.json and the initial state.json, start the supervisor and
+    wait for it to take the job.  Returns (job_id, state).  queue: what the
+    job's runlist records about it (runlist runs only)."""
+    c = plan.conf
     old_state = jobstate.read_state(cwd)
     jobstate.ensure_dir(jobstate.state_dir(cwd))
     _rotate_log(cwd, old_state)
@@ -146,10 +166,12 @@ def start(cwd, dry_run=False, detach=False, out=sys.stdout, attach=None):
     job_id = jobstate.new_job_id()
     now = time.time()
     config = c.as_dict()
-    jobstate.write_json(jobstate.path(cwd, 'job.json'), {
-        'job_id': job_id, 'run_dir': cwd, 'argv': plan.argv, 'command': plan.line,
-        'config': config, 'cleanup': do_clean, 'created_at': now,
-        'version_label': plan.version.label})
+    job = {'job_id': job_id, 'run_dir': cwd, 'argv': plan.argv, 'command': plan.line,
+           'config': config, 'cleanup': do_clean, 'created_at': now,
+           'version_label': plan.version.label}
+    if queue:
+        job['queue'] = queue
+    jobstate.write_json(jobstate.path(cwd, 'job.json'), job)
     jobstate.write_state(cwd, {
         'job_id': job_id, 'run_dir': cwd, 'status': jobstate.STARTING, 'created_at': now,
         'host': jobstate.short_host(), 'user': os.environ.get('USER', ''),
@@ -159,19 +181,7 @@ def start(cwd, dry_run=False, detach=False, out=sys.stdout, attach=None):
     jobstate.register(job_id, cwd)
 
     supervisor.spawn(cwd)
-    state = _handshake(cwd, job_id)
-    _say(out, 'spark: job %s started by supervisor pid %s on %s'
-         % (job_id, state.get('supervisor_pid'), state.get('host')))
-    if busy:
-        _say(out, 'spark: waiting for busy nodes: %s' % '; '.join(s.describe() for s in busy))
-    _say(out, 'spark: output goes to %s' % os.path.join(cwd, jobstate.LOG_NAME))
-    _say(out, 'spark: "spark attach" to follow, "spark stop" / "spark kill" to end it')
-    if detach:
-        return 0
-    _say(out, '')
-    attach = attach or (lambda run_dir, out, from_start:
-                        follow.follow(run_dir, out=out, from_start=from_start))
-    return attach(cwd, out, True)
+    return job_id, _handshake(cwd, job_id)
 
 
 def say_copied(out, copied, dry_run):

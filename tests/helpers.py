@@ -71,6 +71,7 @@ def stub_env(log, **extra):
     env['SPARK_STUB_PYTHON'] = sys.executable
     env.pop('SPARK_DYNA_HOME', None)
     for key in ('SPARK_STUB_BUSY', 'SPARK_STUB_DOWN', 'SPARK_STUB_BUSY_WHILE',
+                'SPARK_STUB_DOWN_WHILE',
                 'SPARK_STUB_MPIRUN_MODE', 'SPARK_STUB_KILL_LINE'):
         env.pop(key, None)
     for key, value in extra.items():

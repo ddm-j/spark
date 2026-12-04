@@ -5,7 +5,7 @@ one after another on one set of nodes, as the in-house `rl` ("runlist")
 tool does today. It extends [KICKOFF.md](KICKOFF.md); everything there
 (constraints, conventions, coexistence with `rj`) still applies.
 
-**Status: design agreed with Brandon; no code yet.**
+**Status: Q1 (queue engine and CLI) done; Q2 (queue view) and Q3 (queue form) to come.**
 
 ---
 
@@ -55,7 +55,9 @@ be kept in sync by hand.
 - Per-entry memory, nodes or version. One value for the whole queue is
   enough for now.
 - An `rl`-style mode that runs each folder's own `runjob.cfg` unchanged.
-  Anyone who wants that keeps using `rl`.
+  Anyone who wants that keeps using `rl`. Per-run configuration stays
+  limited to the restart and infmak flags, which can be set per entry
+  when the queue starts and later (§5.2).
 
 ---
 
@@ -325,23 +327,36 @@ The running entry and finished entries cannot be moved or removed.
 ### 8.1 CLI
 
 ```bash
-bin/spark rl runlist.dat              # validate, queue form, start detached, open the queue view
+bin/spark rl runlist.dat              # validation report, then "Start the queue?" (Q3: the queue form)
 bin/spark rl -n runlist.dat           # dry run: validation report, nothing changed
-bin/spark rl -y runlist.dat           # no form: queue settings from the last queue / default runjob.cfg
-bin/spark rl -y --cfg FILE runlist.dat   # no form: queue settings from FILE
-bin/spark rl -y -d runlist.dat        # same, return immediately
-bin/spark rl --resume runlist.dat     # continue an ended or lost queue
+bin/spark rl -y runlist.dat           # no questions: settings from the last queue / default runjob.cfg
+bin/spark rl -y --cfg FILE runlist.dat   # queue settings from FILE
+bin/spark rl -y --restart 2,case07 --infmak 3 runlist.dat   # per-entry flags (numbers or paths)
+bin/spark rl -y --paused runlist.dat  # start paused, to edit the queue before the first run
+bin/spark rl -y --delete-results ...  # confirms deleting existing d3plot files (needed with -y)
+bin/spark rl -y -d runlist.dat        # return immediately
+bin/spark rl --resume runlist.dat     # continue an ended, failed or lost queue
 
-bin/spark queue [runlist.dat]         # open the queue view (q quits; the queue keeps going)
-bin/spark queue status [runlist.dat]  # plain-text status, for scripts
-bin/spark queue pause|resume|halt|end [runlist.dat]
-bin/spark queue add|rm|mv|flags ... [runlist.dat]
-bin/spark queue export [FILE] [runlist.dat]
-bin/spark ls                          # jobs, plus a line per active queue
+bin/spark queue                       # status (Q2: the queue view)
+bin/spark queue status                # plain-text status, for scripts
+bin/spark queue pause|resume|end
+bin/spark queue halt [-y]             # stop the current job (sw1.) and pause
+bin/spark queue add DIR [--at N] [--restart] [--infmak]
+bin/spark queue rm N|DIR
+bin/spark queue mv N|DIR --to M
+bin/spark queue flags N|DIR [--restart|--no-restart] [--infmak|--no-infmak]
+bin/spark queue settings [--nodes 5,6] [--version KEY] [--memory N] [--clean|--no-clean] [--cfg FILE]
+bin/spark queue export [FILE]
+bin/spark ls                          # jobs, plus a line per queue
 ```
 
-`runlist.dat` can be omitted when the current directory holds exactly one
-queue.
+`spark queue` finds the queue by itself when the current directory holds
+exactly one runlist queue, or is one of a queue's run directories;
+otherwise name it with `-l RUNLIST` (`spark queue -l runlist.dat pause`).
+
+**Existing results with `-y`:** without a terminal to ask, the d3plot
+confirmation (§6.1) has to be given as `--delete-results`; otherwise the
+queue does not start.
 
 ### 8.2 Queue form (start, and `c` in the queue view)
 
