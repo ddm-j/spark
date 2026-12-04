@@ -420,7 +420,7 @@ written or started (`-y` skips it). It is built from the single-run form:
    5  run   . .  /home/user/jobs/case05                             19m
  > 6  .     . .  /home/user/jobs/case06
    ...
- q quit  Enter job view  p pause  s stop  K kill  H halt  u/d move  a add  x remove  r/i flags  c settings
+ q quit  Enter job view  p pause  s stop  K kill  H halt (E end between runs)  u/d move  a add  x remove  r/i flags  c settings
 ```
 
 | Key | Action |
@@ -432,6 +432,7 @@ written or started (`-y` skips it). It is built from the single-run form:
 | `s` | Stop the current job (`sw1.`), after a confirmation. The queue goes on. |
 | `K` | Force kill the current job, after a confirmation. The queue goes on. |
 | `H` | Halt: stop the current job and pause the queue, after a confirmation. |
+| `E` | End the queue, after a confirmation, when no job is going (after `H`, or while paused between runs). Pending runs stay for `spark rl --resume`; `spark rl` can start a new queue. |
 | `u` / `d` | Move the selected pending entry up / down |
 | `a` | Add a directory after the selected entry: a path prompt (relative to the runlist's folder, Tab completes, Esc cancels) |
 | `x` | Remove the selected pending entry, after a confirmation |

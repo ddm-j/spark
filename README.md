@@ -216,6 +216,7 @@ bin/spark rl --resume runlist.dat     # continue an ended, failed or lost queue
   | `p` | pause after the current run / resume |
   | `s` / `K` | stop (`sw1.`) / force kill the current run; the queue goes on |
   | `H` | halt: stop the current run and pause the queue |
+  | `E` | end the queue (when no run is going), e.g. to start a new one |
   | `u` / `d` | move the selected run up / down (runs not started yet) |
   | `a` | add a directory after the selected run (Tab completes) |
   | `x` | remove the selected run (not started yet) |

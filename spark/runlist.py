@@ -317,7 +317,9 @@ def start(runlist, assume_yes=False, dry_run=False, detach=False, cfg_path=None,
     existing = qstate.read_queue(qdir)
     if existing and qstate.is_live(existing):
         raise SparkError('a queue from %s is already %s' % (runlist, qstate.describe(existing)),
-                         hint='Use "spark queue" to see and change it.')
+                         hint='To start a new queue, end this one first: "spark queue end" '
+                              '(or E in the queue view; halt a running job with H first).  '
+                              '"spark queue" shows it.')
     reg = registry.load()
     if cfg_path:
         settings = settings_from_cfg(os.path.abspath(cfg_path), reg)

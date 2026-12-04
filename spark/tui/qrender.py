@@ -200,6 +200,8 @@ def footer(qv, ui, width):
         if qv.current_entry() is not None:
             keys += [('s', 'key'), (' stop  ', 'bar'), ('K', 'key'), (' kill  ', 'bar'),
                      ('H', 'key'), (' halt  ', 'bar')]
+        else:
+            keys += [('E', 'key'), (' end  ', 'bar')]
         keys += [('u', 'key'), ('/', 'bar'), ('d', 'key'), (' move  ', 'bar'),
                  ('a', 'key'), (' add  ', 'bar'), ('x', 'key'), (' remove  ', 'bar'),
                  ('r', 'key'), ('/', 'bar'), ('i', 'key'), (' flags  ', 'bar'),

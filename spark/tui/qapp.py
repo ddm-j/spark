@@ -243,7 +243,7 @@ class QueueApp(object):
         elif ch == ord('k'):
             ui.message = ('force kill is a capital K (shift-k)', 'dim')
         elif ch in (ord('p'), ord('s'), ord('K'), ord('H'), ord('u'), ord('d'), ord('a'),
-                    ord('x'), ord('r'), ord('i'), ord('c')):
+                    ord('x'), ord('r'), ord('i'), ord('c'), ord('E')):
             self.edit_key(chr(ch))
         return None
 
@@ -286,6 +286,18 @@ class QueueApp(object):
                 ui.message = ('still working on the previous request', 'warn')
             else:
                 self.open_form = True
+        elif k == 'E':
+            if cur is not None:
+                ui.message = ('run #%d is still going: halt it first (H), then end the queue (E)'
+                              % (qv.entries.index(cur) + 1), 'warn')
+                return
+            left = sum(1 for e in qv.entries if e.get('status') == qstate.PENDING)
+            ui.popup = Popup('end', 'End the queue?',
+                             ['%d run%s not started stay%s pending:' % (
+                                  left, '' if left == 1 else 's', 's' if left == 1 else ''),
+                              '"spark rl --resume" continues them, and "spark rl"',
+                              'starts a new queue from the runlist.'],
+                             yes='end the queue', no='go back')
         elif k in ('s', 'K', 'H'):
             if cur is None:
                 ui.message = ('no run is going', 'dim')

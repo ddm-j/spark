@@ -461,6 +461,24 @@ class QueueTui(TuiHarness, unittest.TestCase):
         self.wait_screen(pane, '[exit 0]')
         self.assertIn('3 runs: 2 ok, 1 failed', self.screen(pane))
 
+    def test_end_a_paused_queue_then_start_a_new_one(self):
+        rc, out = self.spark_cmd('rl', '-y', '-d', '--paused', 'runlist.dat')
+        self.assertEqual(rc, 0, out)
+        rc, out = self.spark_cmd('rl', '-y', '-d', 'runlist.dat')
+        self.assertEqual(rc, 1, out)
+        self.assertIn('spark queue end', out)
+        pane = self.open_pane('queue')
+        self.wait_screen(pane, 'E end')
+        self.keys(pane, 'E')
+        self.wait_screen(pane, 'End the queue?')
+        self.wait_screen(pane, '3 runs not started stay pending')
+        self.keys(pane, 'y')
+        self.wait_queue(lambda q: q.get('status') == 'finished')
+        self.keys(pane, 'q')
+        self.wait_screen(pane, '[exit 0]')
+        rc, out = self.spark_cmd('rl', '-y', '-d', '--paused', 'runlist.dat')
+        self.assertEqual(rc, 0, out)
+
     def test_rl_form_leave_then_start(self):
         pane = self.open_pane('rl', 'runlist.dat', SPARK_STUB_DYNA_STEPS='600',
                               SPARK_STUB_DYNA_PACE='0.1')
