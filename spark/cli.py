@@ -86,7 +86,14 @@ def cmd_supervise(args):
     return 0
 
 
+DEFAULT_RUNLIST = 'runlist.dat'
+
+
 def cmd_rl(args):
+    if args.runlist == DEFAULT_RUNLIST and not os.path.exists(DEFAULT_RUNLIST):
+        raise SparkError('no %s in %s' % (DEFAULT_RUNLIST, os.getcwd()),
+                         hint='Run spark rl where runlist.dat is, or name the file: '
+                              'spark rl FILE')
     if args.resume:
         if args.restart or args.infmak or args.paused:
             raise SparkError('--resume keeps the queue\'s own flags; change them with '
@@ -307,7 +314,8 @@ def build_parser():
 
     p = sub.add_parser('rl', help='run a runlist: one run directory per line, one after '
                                   'another (like rl)')
-    p.add_argument('runlist', help='the runlist file (e.g. runlist.dat)')
+    p.add_argument('runlist', nargs='?', default=DEFAULT_RUNLIST,
+                   help='the runlist file (default: %s here, like rl)' % DEFAULT_RUNLIST)
     p.add_argument('-y', '--yes', action='store_true', help='do not ask before starting')
     p.add_argument('-n', '--dry-run', action='store_true',
                    help='validate every run and show what would happen; change nothing')

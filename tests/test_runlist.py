@@ -176,7 +176,7 @@ class Queue(unittest.TestCase):
 
     def test_invalid_entry_refuses_the_start(self):
         os.remove(os.path.join(self.dirs[1], 'dyn.k'))
-        res = self.spark('rl', '-n', 'runlist.dat')
+        res = self.spark('rl', '-n')                # runlist.dat by default, like rl
         self.assertEqual(res.rc, 1, res)
         self.assertIn('! dyn.k not found', res.out)
         res = self.spark('rl', '-y', 'runlist.dat')
@@ -184,6 +184,11 @@ class Queue(unittest.TestCase):
         self.assertIn('1 of 3 runs cannot start', res.err)
         self.assertIsNone(qstate.read_queue(self.qdir))
         self.assertFalse(os.path.exists(os.path.join(self.dirs[0], 'runjob.cfg')))
+
+    def test_default_runlist_missing(self):
+        res = self.spark('rl', '-n', cwd=self.dirs[0])
+        self.assertEqual(res.rc, 1, res)
+        self.assertIn('no runlist.dat in', res.err)
 
     def test_unreachable_node_refuses_the_start(self):
         res = self.spark('rl', '-y', 'runlist.dat', SPARK_STUB_DOWN='n006')

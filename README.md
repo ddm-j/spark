@@ -156,7 +156,7 @@ or relative to the runlist's own directory. The full design is in
 
 ```bash
 bin/spark rl -n runlist.dat           # dry run: check every run, change nothing
-bin/spark rl runlist.dat              # the queue form, then the queue view
+bin/spark rl                          # runlist.dat here (like rl): the queue form, then the queue view
 bin/spark rl -y -d runlist.dat        # start without asking, return at once
 bin/spark rl -y --cfg team.cfg --restart 4 runlist.dat
 bin/spark queue                       # the queue view (q closes it; the queue keeps going)

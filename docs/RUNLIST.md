@@ -328,6 +328,7 @@ The running entry and finished entries cannot be moved or removed.
 
 ```bash
 bin/spark rl runlist.dat              # the queue form, then the queue view (no terminal: needs -y)
+bin/spark rl                          # the same: the file defaults to runlist.dat, like rl
 bin/spark rl -n runlist.dat           # dry run: validation report, nothing changed
 bin/spark rl -y runlist.dat           # no questions: settings from the last queue / default runjob.cfg
 bin/spark rl -y --cfg FILE runlist.dat   # queue settings from FILE
