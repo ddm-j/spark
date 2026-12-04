@@ -5,7 +5,7 @@ one after another on one set of nodes, as the in-house `rl` ("runlist")
 tool does today. It extends [KICKOFF.md](KICKOFF.md); everything there
 (constraints, conventions, coexistence with `rj`) still applies.
 
-**Status: design, agreed with Brandon in conversation; no code yet.**
+**Status: design agreed with Brandon; no code yet.**
 
 ---
 
@@ -54,6 +54,8 @@ be kept in sync by hand.
 - Writing back to `runlist.dat`. spark never modifies it.
 - Per-entry memory, nodes or version. One value for the whole queue is
   enough for now.
+- An `rl`-style mode that runs each folder's own `runjob.cfg` unchanged.
+  Anyone who wants that keeps using `rl`.
 
 ---
 
@@ -75,6 +77,7 @@ spark rl runlist.dat
    │       ├─ paused? wait
    │       ├─ next pending entry:
    │       │     ├─ re-validate it (§6); refused -> entry "failed", next
+   │       │     │   (node unreachable -> the whole queue fails, §6.2)
    │       │     ├─ write its runjob.cfg from the queue settings + entry flags (§5)
    │       │     ├─ start it exactly like `spark run -y` (job.json, per-job SUPERVISOR)
    │       │     └─ wait for the job's outcome, record it in queue.json
@@ -134,10 +137,12 @@ Per user, `~/.spark/queues/<queue id>.json` points at it, for `spark ls`.
 
 `queue.json` holds:
 - the queue id, the runlist path, host, runner pid and heartbeat;
-- state (`running`, `paused`, `halting`, `finished`);
+- state (`running`, `paused`, `halting`, `finished`, `failed`), and for
+  `failed` the reason;
 - the entries in queue order, each with:
   - path, restart and infmak flags;
-  - status: `pending`, `running`, `done`, `failed` or `removed`;
+  - status: `pending`, `running`, `done`, `failed`, `skipped` (not run
+    because the queue failed) or `removed`;
   - the job id, the outcome (the job's own: `normal`, `stopped`, `error`,
     `killed`, `cancelled`, `failed`, `unknown`), and start and end times;
   - for `failed` entries that never started, the reason.
@@ -235,10 +240,11 @@ Entries that fail are listed with the reason, and the queue does not start
 until they are fixed or removed from the list in the form.
 
 **Existing results.** Cleanup deletes LS-DYNA output, so a stale line could
-wipe a finished run. Validation lists entries whose cleanup would delete
-results (`d3plot`, `d3dump*`, `binout*`, `d3hsp`, ...) with a count, and
-starting the queue then needs an explicit confirmation. This mirrors the
-form's **Clean** row for a single run.
+wipe a finished run. **Results means `d3plot` files.** Validation lists the
+entries whose cleanup would delete `d3plot` files (restart entries skip the
+cleanup, so they never count), and starting the queue then needs an extra,
+explicit confirmation that names how many runs are affected. This mirrors
+the form's **Clean** row for a single run.
 
 **Nodes** are checked live in the form, as for `spark run`. An unreachable
 node must be deselected, and a busy one needs confirmation.
@@ -255,11 +261,23 @@ later whose folder has since gone, and so on.
 
 **Nodes at entry start:**
 - **Busy:** wait, exactly as a single job does.
-- **Unreachable:** proposed: treat it like busy. Wait, re-check, and show
-  "waiting: n007 unreachable" in the queue view. Unlike a missing `dyn.k`,
-  an unreachable node is not about one entry. Failing and moving on would
-  burn through every remaining entry in seconds. The user can pause the
-  queue, change the nodes in the settings, or halt it. (Open item §11.1.)
+- **Unreachable: the whole queue fails.** An unreachable node means a
+  facilities problem or a resource conflict, not a problem with one entry,
+  and moving on would fail every remaining entry within seconds anyway.
+  The queue runner:
+  - marks the entry `failed` ("n007 unreachable"), with nothing deleted or
+    launched in its folder;
+  - marks every remaining pending entry `skipped`;
+  - ends the queue as `failed`, with the reason, which the queue view,
+    `spark queue status` and `spark ls` show.
+
+  Once the problem is fixed, `spark rl --resume runlist.dat` runs the
+  failed and skipped entries (§7), after the settings form if the nodes
+  need changing.
+
+A job that ends badly *after* it started (a node drops out mid-run, mpirun
+errors) is an ordinary `error` outcome: that entry is `done` with outcome
+`error`, and the queue goes on.
 
 ---
 
@@ -268,6 +286,8 @@ later whose folder has since gone, and so on.
 | Action | Effect | Queue afterwards |
 |---|---|---|
 | Job ends: normal, error, killed, ... | record the outcome | **goes on** |
+| Entry refused at start (no `dyn.k`, ...) | entry `failed`, with the reason | **goes on** |
+| Node unreachable at entry start | entry `failed`, the rest `skipped` | **fails** (§6.2) |
 | **Stop job** (`s` / `spark stop DIR`) | `sw1.` to the current job only | **goes on** |
 | **Kill job** (`K` / `spark kill DIR`) | force kill the current job only | **goes on** |
 | **Pause** (`p` / `spark queue pause`) | nothing happens to the current job | waits once the current job ends; `p` / `resume` continues |
@@ -280,10 +300,12 @@ later whose folder has since gone, and so on.
   and still takes effect when that job ends. To get the nodes back now, stop
   the job (which cancels it while it is waiting) and pause.
 - **Resume after a lost runner or an ended queue:** `spark rl --resume
-  runlist.dat` runs the entries that are still `pending`, in the queue's
-  order, with the queue's settings (validated again as in §6.1). An entry
-  that was `running` when the runner was lost, and has since finished, is
-  recorded with its outcome first.
+  runlist.dat` runs the entries that are still `pending`, and after a failed
+  queue also the `skipped` entries and the entry that failed on the node,
+  in the queue's order, with the queue's settings (validated again as in
+  §6.1, including the live node check). An entry that was `running` when
+  the runner was lost, and has since finished, is recorded with its outcome
+  first.
 
 **Editing entries that have not started** (from the queue view or the CLI):
 
@@ -361,12 +383,13 @@ This is the existing config form, extended:
  Current    /home/user/jobs/case04
             [##########............]  t 0.0412 / 0.1000   ETA 31m
  ------------------------------------------------------------------------
-   #  St   R I  Path                         Outcome      Wall
-   1  done . .  /home/user/jobs/case01       normal       47m
-   2  done R .  /home/user/jobs/case02       normal       22m
-   3  fail . .  /home/user/jobs/case03       no dyn.k
-   4  run  . .  /home/user/jobs/case04                    19m
- > 5  .    . .  /home/user/jobs/case05
+   #  St    R I  Path                         Result                Wall
+   1  ok    . .  /home/user/jobs/case01       normal                47m
+   2  ok    R .  /home/user/jobs/case02       normal                22m
+   3  FAIL  . .  /home/user/jobs/case03       not started: no dyn.k
+   4  FAIL  . .  /home/user/jobs/case04       error termination     12m
+   5  run   . .  /home/user/jobs/case05                             19m
+ > 6  .     . .  /home/user/jobs/case06
    ...
  q quit  Enter job view  p pause  s stop job  H halt  u/d move  a add  x remove  c settings
 ```
@@ -385,6 +408,21 @@ This is the existing config form, extended:
 | `x` | Remove the selected pending entry, after a confirmation |
 | `r` / `i` | Toggle restart / infmak on the selected pending entry |
 | `c` | Queue settings form (§8.2) |
+
+**Succeeded and failed runs are told apart at a glance.** The status column
+reads `ok` for outcome `normal` (and `stopped`, which the user asked for),
+and `FAIL` for anything else: refused at start (with the reason, e.g. "not
+started: no dyn.k", "not started: n007 unreachable"), `error`, `killed`,
+`cancelled`, `failed` or `unknown`. Skipped entries read `skip`. On a colour
+terminal `FAIL` is also shown in red, but the text alone carries the
+meaning. When the queue has failed, the header says so with the reason:
+
+```
+ spark queue  /home/user/jobs/runlist.dat     FAILED: n007 unreachable   7 of 30
+```
+
+`spark queue status` prints the same table without curses, and the end of a
+queue adds a one-line summary: "30 runs: 26 ok, 3 failed, 1 skipped".
 
 Like the job view, it is plain ASCII and works on any terminal.
 
@@ -441,14 +479,8 @@ Each phase ends with a `TESTING.md` checklist for the cluster.
 
 ---
 
-## 11. Open items
+## 11. Decisions
 
-1. **Unreachable node at entry start:** wait and re-check (proposed in
-   §6.2), or fail the entry and move on as `rl` effectively does?
-2. **An `rl`-style mode** that runs each folder's own `runjob.cfg` unchanged,
-   with no queue settings. It isn't needed for the goals above, but it would
-   let people try spark's queue on existing runlists without changing any
-   cfg. Wanted?
-3. **Existing-results warning:** which files count as "results" for the
-   confirmation in §6.1. The proposal is anything the strict cleanup list
-   would delete except `spark.log` and small text files.
+1. **Unreachable node at entry start:** the whole queue fails (§6.2).
+2. **No `rl`-style per-folder-cfg mode;** `rl` stays available for that.
+3. **Results for the extra confirmation:** `d3plot` files (§6.1).
