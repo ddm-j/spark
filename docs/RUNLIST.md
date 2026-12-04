@@ -1,0 +1,454 @@
+# spark runlists: design brief
+
+This brief describes **runlists** in spark: running a list of LS-DYNA jobs
+one after another on one set of nodes, as the in-house `rl` ("runlist")
+tool does today. It extends [KICKOFF.md](KICKOFF.md); everything there
+(constraints, conventions, coexistence with `rj`) still applies.
+
+**Status: design, agreed with Brandon in conversation; no code yet.**
+
+---
+
+## 1. What `rl` does today
+
+`rl` reads `runlist.dat`, a plain text file with one absolute directory per
+line (no comments), and does:
+
+```
+for directory in runlist.dat:
+    cd directory && rj
+```
+
+So each entry gets exactly what `rj` does: the cleanup, the busy-node wait
+and the license release. Whatever happens to one job, the loop goes on:
+an error, a Ctrl-C, or a `sw1.` stop all end that job and the next one
+starts. A runlist uses one set of nodes. Each job's settings come from that
+folder's own `runjob.cfg`.
+
+**The main pain point:** with 30 simulations, 30 `runjob.cfg` files have to
+be kept in sync by hand.
+
+---
+
+## 2. Goals
+
+1. **Run a runlist like `rl`:** one job at a time, in order, and the queue
+   keeps going after any job ends, whatever the outcome.
+2. **One config for the whole queue.** A runlist starts through a config form
+   whose settings apply to every run. It works whether the folders have no
+   `runjob.cfg`, some, or all (§5).
+3. **Validate every entry before anything starts:** `dyn.k` exists, the
+   config works for that folder, and the user is warned about results the
+   cleanup would delete.
+4. **Show progress:** the path of the current run, the ETA of the current
+   run, and the ETA of the whole runlist.
+5. **Edit the queue while it runs:** reorder, add and remove entries that
+   have not started, and set restart/infmak per entry.
+6. **Pause the queue** after the current job, and **stop the current job
+   and halt the queue** in one step.
+7. **Several queues at once** (rare, but it happens), e.g. one per node set,
+   from different directories.
+
+**Non-goals:**
+- Running entries of one queue in parallel.
+- Writing back to `runlist.dat`. spark never modifies it.
+- Per-entry memory, nodes or version. One value for the whole queue is
+  enough for now.
+
+---
+
+## 3. Architecture
+
+A runlist adds one more detached process, the **queue runner**, above the
+existing per-job supervisors. It runs entries **exactly as `spark run -y`
+runs a single job**; it adds no new way of running LS-DYNA.
+
+```
+spark rl runlist.dat
+   ├─ read runlist.dat, resolve paths, refuse duplicates
+   ├─ validate every entry (§6)
+   ├─ queue form: queue settings + per-entry restart/infmak (§5, §8)
+   ├─ write .spark/queues/<name>/queue.json, register in ~/.spark/queues/
+   ├─ spawn the detached QUEUE RUNNER (same double-fork as the supervisor)
+   │     loop:
+   │       ├─ apply pending requests (pause, halt, add, rm, mv, flags, settings)
+   │       ├─ paused? wait
+   │       ├─ next pending entry:
+   │       │     ├─ re-validate it (§6); refused -> entry "failed", next
+   │       │     ├─ write its runjob.cfg from the queue settings + entry flags (§5)
+   │       │     ├─ start it exactly like `spark run -y` (job.json, per-job SUPERVISOR)
+   │       │     └─ wait for the job's outcome, record it in queue.json
+   │       └─ no pending entries left -> queue finished
+   └─ open the queue view (§8)
+```
+
+Key rules:
+
+- **Each job is an ordinary spark job.** `spark attach DIR`, `spark stop DIR`,
+  `spark kill DIR`, the job view and `spark ls` all work on it unchanged.
+  The job's `job.json` records the queue it belongs to, so the job view can
+  show "runlist: 4 of 30".
+- **The queue runner never signals mpirun or writes `d3kil`.** To stop the
+  current job, it submits the same request to the job's supervisor that
+  `spark stop` does. The supervisor stays the only process that touches the
+  job (KICKOFF §4).
+- **Only the queue runner writes `queue.json`.** The CLI and the queue view
+  send it requests through `.spark/queues/<name>/requests/`, as jobs already
+  do, so control works from any host that sees the directory. No sockets,
+  no new daemons beyond the runner.
+- **If the queue runner dies,** the current job keeps running under its own
+  supervisor. The queue just stops advancing, and `spark ls` and the queue
+  view show it as `runner lost`, using the same heartbeat and liveness rules
+  as jobs. `spark rl --resume runlist.dat` picks it up again (§7).
+
+---
+
+## 4. The runlist file and queue state
+
+### 4.1 `runlist.dat`
+
+- One directory per line, as `rl` reads it.
+- **Absolute paths**, as today. **Relative paths** are also accepted and
+  resolved against the directory that contains `runlist.dat`, not the
+  current directory.
+- Blank lines and surrounding whitespace are ignored. Lines are not
+  otherwise interpreted. A line that is not a directory is a validation
+  error (§6), not silently skipped.
+- **Duplicates** (after resolving) are refused.
+- The file is only read when the queue starts. Later edits to it do
+  nothing; the queue is changed through spark (§7).
+
+### 4.2 Where the queue lives
+
+Next to the runlist file, under the name of the file:
+
+```
+<runlist dir>/.spark/queues/<runlist file name>/
+    queue.json          live queue: written only by the queue runner
+    requests/*.json     pause / resume / halt / add / rm / mv / flags / settings
+    settings.cfg        the queue settings, as a complete runjob.cfg (v2.08 layout)
+    runner.log          the queue runner's own event log
+```
+
+Per user, `~/.spark/queues/<queue id>.json` points at it, for `spark ls`.
+
+`queue.json` holds:
+- the queue id, the runlist path, host, runner pid and heartbeat;
+- state (`running`, `paused`, `halting`, `finished`);
+- the entries in queue order, each with:
+  - path, restart and infmak flags;
+  - status: `pending`, `running`, `done`, `failed` or `removed`;
+  - the job id, the outcome (the job's own: `normal`, `stopped`, `error`,
+    `killed`, `cancelled`, `failed`, `unknown`), and start and end times;
+  - for `failed` entries that never started, the reason.
+
+`spark queue export [FILE]` writes the current order of entries that have not
+finished as a plain runlist, which `rl` can also read.
+
+### 4.3 Several queues
+
+- Each queue is identified by its runlist file, so two queues need two
+  runlist files. They can be in the same directory.
+- A directory can be in only one active queue. Starting or adding to a
+  queue is refused when the directory is in another active queue or a spark
+  job is running there.
+- If two active queues have nodes in common, spark warns when the second
+  starts, or when the settings of either change. The busy-node wait already
+  keeps their jobs from running on the same node at once.
+- `rj` started by hand in a queue directory is not detected beyond what the
+  busy-node check sees, the same as for `spark run` today.
+
+---
+
+## 5. One config for the whole queue
+
+### 5.1 Queue settings
+
+The queue has one set of **queue settings**: nodes, version, memory and
+clean. They apply to every entry.
+
+When the queue starts, the form is filled in from, in order of preference:
+1. the queue settings of the last queue started from this runlist file;
+2. otherwise the default runjob.cfg (README, "Site configuration").
+
+The form can also load the settings from any entry's existing `runjob.cfg`.
+
+### 5.2 Per-entry flags
+
+**Restart** and **infmak** belong to the folder, not the queue, so they are
+set per entry in the queue list:
+- **Restart** can only be ticked when that folder has `d3dump01`. It
+  defaults to off.
+- **Infmak** can only be ticked when that folder has the infmak file. It
+  defaults to off.
+- A restart entry skips the cleanup, as for a single run.
+
+### 5.3 What is written to each folder
+
+When an entry **starts**, the queue runner writes that folder's `runjob.cfg`
+from the queue settings plus the entry's flags. This is the same writer the
+config form uses (`cfgwrite.py`):
+- only keyword lines change, and comments and layout stay;
+- if there is no `runjob.cfg`, one is created from the default runjob.cfg;
+- the previous file is kept in `.spark/runjob.cfg.bak`;
+- the result is re-read with rj's rules and spark's, and must give exactly
+  the queue's values.
+
+As a result, every folder records exactly what it ran with, and a later `rj`
+or `spark run` there runs the same way.
+
+**Writing at start time, not queue time,** means:
+- **Settings can change mid-queue.** Changes made from the queue view apply
+  to every entry that has not started yet. The new settings are validated
+  against all of those entries before they are saved.
+- **A folder's `runjob.cfg` is overwritten only when that folder runs,** so
+  entries that are removed or never reached are left untouched.
+
+### 5.4 Showing what gets unified
+
+When the queue starts, validation compares each existing `runjob.cfg` with
+the queue settings. The form then shows a summary, such as "30 runs: 12 have
+no runjob.cfg, 5 differ (memory, version)", and lists the differences per
+entry, so overwriting those settings is a visible choice.
+
+---
+
+## 6. Validation
+
+### 6.1 When the queue starts
+
+Every entry is checked before anything is deleted or launched. This is
+`spark run -y`'s full preflight for each folder, using the queue settings
+and the entry's flags:
+
+- the directory exists, and its path is safe (no spaces or shell
+  characters, command under the length limit);
+- `dyn.k` exists;
+- `d3dump01` exists if restart is ticked, and the infmak file exists if
+  infmak is ticked;
+- the version is in the registry and its binary is there;
+- the resulting `runjob.cfg` would read the same with rj's rules and
+  spark's;
+- the directory is not in another active queue and has no active spark job.
+
+Entries that fail are listed with the reason, and the queue does not start
+until they are fixed or removed from the list in the form.
+
+**Existing results.** Cleanup deletes LS-DYNA output, so a stale line could
+wipe a finished run. Validation lists entries whose cleanup would delete
+results (`d3plot`, `d3dump*`, `binout*`, `d3hsp`, ...) with a count, and
+starting the queue then needs an explicit confirmation. This mirrors the
+form's **Clean** row for a single run.
+
+**Nodes** are checked live in the form, as for `spark run`. An unreachable
+node must be deselected, and a busy one needs confirmation.
+
+`spark rl -n runlist.dat` is a dry run: the validation report for every
+entry, the command line for the first one, and the cleanup list for each.
+
+### 6.2 When each entry starts
+
+The entry is validated again, since files may have changed during a long
+queue. **A refused entry is marked `failed` with the reason, and the queue
+moves on**, as `rl` would. This covers a missing `dyn.k`, an entry added
+later whose folder has since gone, and so on.
+
+**Nodes at entry start:**
+- **Busy:** wait, exactly as a single job does.
+- **Unreachable:** proposed: treat it like busy. Wait, re-check, and show
+  "waiting: n007 unreachable" in the queue view. Unlike a missing `dyn.k`,
+  an unreachable node is not about one entry. Failing and moving on would
+  burn through every remaining entry in seconds. The user can pause the
+  queue, change the nodes in the settings, or halt it. (Open item §11.1.)
+
+---
+
+## 7. Queue control
+
+| Action | Effect | Queue afterwards |
+|---|---|---|
+| Job ends: normal, error, killed, ... | record the outcome | **goes on** |
+| **Stop job** (`s` / `spark stop DIR`) | `sw1.` to the current job only | **goes on** |
+| **Kill job** (`K` / `spark kill DIR`) | force kill the current job only | **goes on** |
+| **Pause** (`p` / `spark queue pause`) | nothing happens to the current job | waits once the current job ends; `p` / `resume` continues |
+| **Halt** (`H` / `spark queue halt`) | `sw1.` to the current job, after a confirmation | paused once the current job ends |
+| **End queue** (`spark queue end`) | only allowed while paused or between jobs | finished; the remaining entries stay `pending` in `queue.json` |
+
+- **Stop and kill keep their single-job meaning** (§1). Halt is the one
+  action that also stops the queue, so it has its own key and confirmation.
+- **Pause while the current job is still waiting for nodes** cancels nothing
+  and still takes effect when that job ends. To get the nodes back now, stop
+  the job (which cancels it while it is waiting) and pause.
+- **Resume after a lost runner or an ended queue:** `spark rl --resume
+  runlist.dat` runs the entries that are still `pending`, in the queue's
+  order, with the queue's settings (validated again as in §6.1). An entry
+  that was `running` when the runner was lost, and has since finished, is
+  recorded with its outcome first.
+
+**Editing entries that have not started** (from the queue view or the CLI):
+
+- `add DIR [--at N] [--restart] [--infmak]`: validated as in §6.1 against the
+  current queue settings; refused if it fails.
+- `rm N|DIR`: marks the entry `removed`.
+- `mv N|DIR --to M`, or `u`/`d` in the queue view: reorder.
+- `flags N|DIR --restart/--no-restart --infmak/--no-infmak`.
+- `settings`: opens the settings form (§8.2).
+
+The running entry and finished entries cannot be moved or removed.
+
+---
+
+## 8. Interface
+
+### 8.1 CLI
+
+```bash
+bin/spark rl runlist.dat              # validate, queue form, start detached, open the queue view
+bin/spark rl -n runlist.dat           # dry run: validation report, nothing changed
+bin/spark rl -y runlist.dat           # no form: queue settings from the last queue / default runjob.cfg
+bin/spark rl -y --cfg FILE runlist.dat   # no form: queue settings from FILE
+bin/spark rl -y -d runlist.dat        # same, return immediately
+bin/spark rl --resume runlist.dat     # continue an ended or lost queue
+
+bin/spark queue [runlist.dat]         # open the queue view (q quits; the queue keeps going)
+bin/spark queue status [runlist.dat]  # plain-text status, for scripts
+bin/spark queue pause|resume|halt|end [runlist.dat]
+bin/spark queue add|rm|mv|flags ... [runlist.dat]
+bin/spark queue export [FILE] [runlist.dat]
+bin/spark ls                          # jobs, plus a line per active queue
+```
+
+`runlist.dat` can be omitted when the current directory holds exactly one
+queue.
+
+### 8.2 Queue form (start, and `c` in the queue view)
+
+This is the existing config form, extended:
+
+```
+ spark rl  /home/user/jobs/runlist.dat          30 runs
+ Nodes     >[x] n005  free
+            [x] n006  free
+            ...
+ Version    1420s    14.2.0 single
+ Memory     500 Mwords   = 2.0 GB per rank, 64 GB per node (single)
+ Clean      [x] 9 runs have results that will be deleted
+ Runs       12 without runjob.cfg, 5 differ from these settings (memory, version)
+ ------------------------------------------------------------------------
+   #  R I  Path
+   1  . .  /home/user/jobs/case01
+   2  R .  /home/user/jobs/case02          d3dump01
+   3  . .  /home/user/jobs/case03          ! no dyn.k
+   ...
+```
+
+- **Rows** are as in the single-run form, except that Restart and Infmak move
+  into the run list.
+- **In the run list:** `r` / `i` toggle restart and infmak (only where
+  possible), `u` / `d` reorder, `x` removes, and `a` adds a directory.
+- **Enter** starts the queue once every entry passes, after the
+  existing-results confirmation if one is needed.
+- **From the queue view** (`c`), the same form edits the settings for the
+  entries that have not started. Enter saves them; nothing restarts.
+
+### 8.3 Queue view
+
+```
+ spark queue  /home/user/jobs/runlist.dat            running   4 of 30
+ Settings   n005 n006  1420s  500 Mwords  clean
+ Queue ETA  ~ 21h 40m  (finishes ~Sat 09:15)  26 runs left x ~48m, from 3 finished runs
+
+ Current    /home/user/jobs/case04
+            [##########............]  t 0.0412 / 0.1000   ETA 31m
+ ------------------------------------------------------------------------
+   #  St   R I  Path                         Outcome      Wall
+   1  done . .  /home/user/jobs/case01       normal       47m
+   2  done R .  /home/user/jobs/case02       normal       22m
+   3  fail . .  /home/user/jobs/case03       no dyn.k
+   4  run  . .  /home/user/jobs/case04                    19m
+ > 5  .    . .  /home/user/jobs/case05
+   ...
+ q quit  Enter job view  p pause  s stop job  H halt  u/d move  a add  x remove  c settings
+```
+
+| Key | Action |
+|---|---|
+| `q` or Ctrl-C | Close the view. The queue keeps going. |
+| Up, Down, PgUp, PgDn | Select an entry |
+| Enter | Open the job view of the selected (or current) entry. `q` there comes back here. |
+| `p` | Pause / resume |
+| `s` | Stop the current job (`sw1.`), after a confirmation. The queue goes on. |
+| `K` | Force kill the current job, after a confirmation. The queue goes on. |
+| `H` | Halt: stop the current job and pause the queue, after a confirmation. |
+| `u` / `d` | Move the selected pending entry up / down |
+| `a` | Add a directory (path prompt) after the selected entry |
+| `x` | Remove the selected pending entry, after a confirmation |
+| `r` / `i` | Toggle restart / infmak on the selected pending entry |
+| `c` | Queue settings form (§8.2) |
+
+Like the job view, it is plain ASCII and works on any terminal.
+
+---
+
+## 9. ETA
+
+**Current run:** the measured ETA the job view already computes from the
+cycle lines.
+
+**Whole queue:** entries in a runlist are usually variants of one case, so
+the ETA assumes they all take about as long:
+
+```
+queue ETA = current run remaining + (pending entries) x typical run time
+```
+
+**Typical run time:**
+1. the median wall time of the entries in this queue that ended `normal`
+   (restart entries are left out);
+2. before any has finished: the projected total of the current run (elapsed
+   plus measured remaining), once it has a measured ETA;
+3. before that: unknown, and the view says so.
+
+- The view always says where the estimate comes from ("from 3 finished
+  runs" / "from the current run") and marks it with `~`.
+- Entries that failed before starting, or were removed, do not count.
+- The view also shows the expected finish as a wall-clock time.
+- While the queue is paused, the queue ETA is shown as "paused".
+
+---
+
+## 10. Phased plan
+
+1. **Q1: core queue and CLI.**
+   - Runlist parsing, the validation report, and `queue.json` with its
+     requests.
+   - The queue runner: start, wait for outcome, next; pause, halt, end and
+     resume; writing `runjob.cfg` per entry.
+   - `spark rl -y / -n / -d / --resume`, `spark queue status / pause /
+     resume / halt / end / add / rm / mv / flags / export`, queues in
+     `spark ls`, and the job view's "runlist: N of M".
+   - Behaviour tests on the stub cluster: the queue goes on after error,
+     stop and kill; pause, halt, lost runner, a refused entry, two queues,
+     settings changed mid-queue.
+2. **Q2: queue view.** The curses view of §8.3, the ETA of §9, and Enter
+   into the job view. tmux tests, and `tests/demo.py --runlist` with a fake
+   queue.
+3. **Q3: queue form.** The settings form of §8.2 with the run list, the
+   per-entry flags, the "runs differ" summary, the existing-results
+   confirmation, and `c` from the queue view.
+
+Each phase ends with a `TESTING.md` checklist for the cluster.
+
+---
+
+## 11. Open items
+
+1. **Unreachable node at entry start:** wait and re-check (proposed in
+   §6.2), or fail the entry and move on as `rl` effectively does?
+2. **An `rl`-style mode** that runs each folder's own `runjob.cfg` unchanged,
+   with no queue settings. It isn't needed for the goals above, but it would
+   let people try spark's queue on existing runlists without changing any
+   cfg. Wanted?
+3. **Existing-results warning:** which files count as "results" for the
+   confirmation in §6.1. The proposal is anything the strict cleanup list
+   would delete except `spark.log` and small text files.

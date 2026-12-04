@@ -7,7 +7,8 @@ rj's binary or files. See [docs/KICKOFF.md](docs/KICKOFF.md) for the full
 brief.
 
 **Status: Phase 4 (config form).** Phase 1 added the core library and compat
-mode, Phase 2 detached runs, Phase 3 the job view.
+mode, Phase 2 detached runs, Phase 3 the job view. Runlists (queues of
+jobs, like `rl`) are designed in [docs/RUNLIST.md](docs/RUNLIST.md).
 
 ## Requirements
 
