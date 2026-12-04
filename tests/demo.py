@@ -46,6 +46,7 @@ kill_grace = 5
 status_poll = 0
 busy_retry = 2
 keep_finished_days = 1
+data_poll = 2
 """
 
 
@@ -137,7 +138,8 @@ def main(argv):
     if args.runlist:
         return runlist_demo(base, args)
     pace = args.pace if args.pace is not None else 0.5
-    extra = {'SPARK_STUB_DYNA_PACE': str(pace), 'SPARK_STUB_DYNA_STEPS': str(args.steps)}
+    extra = {'SPARK_STUB_DYNA_PACE': str(pace), 'SPARK_STUB_DYNA_STEPS': str(args.steps),
+             'SPARK_STUB_DYNA_STATE_BYTES': '200000'}
     if args.replay:
         extra['SPARK_STUB_DYNA_REPLAY'] = REPLAY_LOG
         extra['SPARK_STUB_DYNA_REPLAY_EXTEND'] = str(args.steps)
@@ -166,7 +168,8 @@ def runlist_demo(base, args):
         fh.write(''.join('case%02d\n' % i for i in range(1, RUNLIST_CASES + 1)))
     pace = args.pace if args.pace is not None else 0.25
     steps = args.steps if args.steps != 1800 else 120
-    extra = {'SPARK_STUB_DYNA_PACE': str(pace), 'SPARK_STUB_DYNA_STEPS': str(steps)}
+    extra = {'SPARK_STUB_DYNA_PACE': str(pace), 'SPARK_STUB_DYNA_STEPS': str(steps),
+             'SPARK_STUB_DYNA_STATE_BYTES': '200000'}
     # run 3 loses its dyn.k after the start: it shows as FAIL, the queue goes on
     gone = os.path.join(rl, 'case03', 'dyn.k')
     subprocess.Popen(['sh', '-c', 'sleep 5; rm -f "%s"' % gone],

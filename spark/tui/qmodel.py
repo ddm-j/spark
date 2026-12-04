@@ -6,7 +6,7 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 
 import time
 
-from .. import jobstate, qstate, sitecfg
+from .. import datarate, jobstate, qstate, sitecfg
 from .model import JobView
 
 
@@ -63,6 +63,55 @@ def queue_eta(queue, current_view=None, now=None):
     return QueueEta(seconds, typical, source, left, paused)
 
 
+RESULTS_EVERY = 60.0          # seconds between sizing the results pending runs will delete
+
+
+class QueueData(object):
+    """per_run: bytes one run writes (None while measuring); source as in
+    QueueEta; total: projected bytes of the whole queue; to_come: bytes
+    still to be written, less what the pending runs' cleanups delete."""
+
+    def __init__(self, per_run=None, source=None, total=None, to_come=None, written=0):
+        self.per_run = per_run
+        self.source = source
+        self.total = total
+        self.to_come = to_come
+        self.written = written          # by the current run so far
+
+
+def queue_data(queue, current=None, frees=0):
+    """current: datarate.RunData of the current run (None between runs);
+    frees: bytes the cleanups of the pending runs will delete.  Same
+    assumption as the ETA: the runs write about as much as the median run
+    that ended normally (restarts left out), else the current projection."""
+    entries = queue.get('entries') or []
+    left = sum(1 for e in entries if e.get('status') == qstate.PENDING)
+    done = [e['data'] for e in entries
+            if e.get('status') == qstate.DONE and e.get('data') is not None]
+    finished = [e['data'] for e in entries
+                if e.get('status') == qstate.DONE and e.get('outcome') == jobstate.NORMAL
+                and not e.get('restart') and e.get('data')]
+    per_run, source = median(finished), None
+    if per_run is not None:
+        source = ('finished', len(finished))
+    elif current is not None and current.final is not None:
+        per_run, source = current.final, ('current', 1)
+    written = current.written if current is not None else 0
+    cur_final = None
+    if current is not None:
+        cur_final = current.final
+        if cur_final is None and per_run is not None:
+            cur_final = max(per_run, current.written)
+        if cur_final is None:
+            return QueueData(per_run, source, None, None, written)
+    if left and per_run is None:
+        return QueueData(None, None, None, None, written)
+    cur_final = cur_final or 0
+    total = sum(done) + cur_final + left * (per_run or 0)
+    to_come = max(0, cur_final - written + left * (per_run or 0) - frees)
+    return QueueData(per_run, source, total, to_come, written)
+
+
 class QueueView(object):
     def __init__(self, qdir, settings=None):
         self.qdir = qdir
@@ -70,6 +119,9 @@ class QueueView(object):
         self.queue = {}
         self.current = None             # JobView of the current run
         self.current_id = None
+        self.disk = None
+        self.frees = 0
+        self.frees_at = 0.0
 
     def refresh(self, now=None):
         """True if anything visible may have changed."""
@@ -86,7 +138,32 @@ class QueueView(object):
             changed = True
         if self.current is not None:
             changed = self.current.refresh(now) or changed
+        if self.disk is None and self.queue.get('runlist'):
+            import os
+            self.disk = datarate.Disk(os.path.dirname(self.queue['runlist']))
+        if self.disk is not None:
+            changed = self.disk.refresh(now) or changed
+        changed = self._size_results(now) or changed
         return changed
+
+    def _size_results(self, now=None):
+        """What the cleanups of the pending runs will delete: that space comes back."""
+        now = now or time.time()
+        if now - self.frees_at < RESULTS_EVERY:
+            return False
+        self.frees_at = now
+        frees = 0
+        if (self.queue.get('settings') or {}).get('cleand'):
+            for e in self.entries:
+                if e.get('status') == qstate.PENDING and not e.get('restart'):
+                    frees += datarate.results_bytes(e['path'])
+        changed, self.frees = frees != self.frees, frees
+        return changed
+
+    def data(self):
+        cur = self.current.run_data() if self.current is not None and self.current.active \
+            else None
+        return queue_data(self.queue, cur, self.frees)
 
     # -- derived -------------------------------------------------------------
     @property

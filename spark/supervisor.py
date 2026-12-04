@@ -23,7 +23,7 @@ import sys
 import time
 import traceback
 
-from . import cleanup, cluster, jobstate, license, parse_dyna, proc, sitecfg
+from . import cleanup, cluster, datarate, jobstate, license, parse_dyna, proc, sitecfg
 from .jobstate import (CANCELLED, ERROR, FAILED, FINISHED, KILLED, KILLING, NORMAL,
                        RUNNING, STOPPED, STOPPING, UNKNOWN, WAITING)
 
@@ -135,6 +135,8 @@ class Supervisor(object):
         self.d3kil_content = None       # what we last wrote to d3kil
         self.last_heartbeat = 0.0
         self.last_status_poll = 0.0
+        self.last_data = 0.0
+        self.data_samples = None
         self.next_node_check = 0.0
         self.term_received = False
         self.lock_fd = None
@@ -213,6 +215,8 @@ class Supervisor(object):
                 return
             self.escalate_kill(now)
             self.status_poll(now)
+            if now - self.last_data >= self.settings['data_poll']:
+                self.sample_data(now)
         if self.state.get('status') != FINISHED and \
                 now - self.last_heartbeat >= self.settings['heartbeat']:
             self.save()
@@ -380,13 +384,28 @@ class Supervisor(object):
                                jobstate.path(self.run_dir, 'license.log'))
         for m in msgs:
             self.log('license: ' + m)
+        written = self.sample_data(time.time())
         tail = read_tail(os.path.join(self.run_dir, jobstate.LOG_NAME))
         outcome = classify(exit_code, tail, bool(self.state.get('stop_requested_at')),
                            bool(self.state.get('kill_requested_at')))
         detail = 'exit code %d' % exit_code
         if outcome == UNKNOWN:
             detail += '; no termination line found in spark.log'
-        self.finish(outcome, detail, exit_code=exit_code, license=msgs)
+        self.finish(outcome, detail, exit_code=exit_code, license=msgs, data_bytes=written)
+
+    def sample_data(self, now):
+        """Record (wall, problem time, bytes written) for the data projection
+        (spark/datarate.py).  Returns the bytes, None if that failed."""
+        self.last_data = now
+        try:
+            written = datarate.output_bytes(self.run_dir, self.state.get('started_at') or now)
+            t = datarate.last_problem_time(os.path.join(self.run_dir, jobstate.LOG_NAME))
+            self.data_samples = datarate.add_sample(self.run_dir, self.job.get('job_id'),
+                                                    (now, t, written), self.data_samples)
+            return written
+        except Exception:  # noqa: B902  (never let this stop the job)
+            self.log('data sample failed: %s' % traceback.format_exc().splitlines()[-1])
+            return None
 
     def degraded(self):
         """The loop keeps failing: just wait for mpirun, then clean up."""

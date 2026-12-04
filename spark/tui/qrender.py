@@ -9,7 +9,7 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 import os
 import time
 
-from .. import jobstate, qstate
+from .. import datarate, jobstate, qstate
 from ..runlist import describe_settings, flag_marks
 from . import render
 from .render import _fit, _pad, bar, duration, overlay, popup_rows, sci
@@ -107,6 +107,34 @@ def eta_segments(qv, now):
     if eta.paused:
         segs.append(('   pausing after this run', 'warn'))
     return segs
+
+
+def data_rows(qv):
+    """Data: what one run writes and the whole queue; Disk: free space and
+    whether the rest fits (red: it will not, yellow: tight)."""
+    q = qv.queue
+    size = datarate.size_text
+    d = qv.data()
+    if q.get('status') not in qstate.ACTIVE:
+        done = [e['data'] for e in qv.entries if e.get('data')]
+        if not done:
+            return []
+        return [_field('Data', [('%s written by %d run%s' % (
+            size(sum(done)), len(done), '' if len(done) == 1 else 's'), 'normal')])]
+    if d.total is None:
+        segs = [('measuring', 'dim')]
+        if d.written:
+            segs.append(('   %s written by the current run so far' % size(d.written), 'dim'))
+        data = _field('Data', segs)
+    elif d.source is None:                      # nothing left to estimate
+        data = _field('Data', [('~%s for the queue' % size(d.total), 'title')])
+    else:
+        kind, n = d.source
+        src = ('%d finished' % n) if kind == 'finished' else 'current run, projected'
+        data = _field('Data', [('~%s per run' % size(d.per_run), 'normal'),
+                               ('  (%s)' % src, 'dim'),
+                               ('   ->  ~%s for the queue' % size(d.total), 'title')])
+    return [data, _field('Disk', render.disk_segments(qv.disk, d.to_come, 'queue'))]
 
 
 def current_rows(qv, now, width):
@@ -233,6 +261,7 @@ def screen(qv, ui, width, height, now=None):
         _field('Settings', [(describe_settings(settings) if settings else '?', 'normal')]),
         _field('Queue ETA', eta_segments(qv, now)),
     ]
+    body += data_rows(qv)
     body += (current_rows(qv, now, width) + [[], []])[:2]
     body.append([('-' * width, 'dim')])
     table_h = height - 3 - len(body)

@@ -140,12 +140,43 @@ One screen to watch and manage a job. Closing it never affects the job.
   - progress bar (problem time against termination time), cycle, dt and a dt trend;
   - speed, with an ETA measured from the cycle lines. LS-DYNA's own estimate is shown alongside; the measured ETA is usually much better.
   - elapsed time, d3plot and restart dump counts;
+  - data written so far, the rate and the projected total at the end, and
+    the free space on `/work` (see *Data and disk space* below);
   - warning and error counts by message number. A `+` means LS-DYNA stopped printing that one after 50.
   - recent events (sense switches, terminations, Ctrl-C), and the license messages once the job ends.
 - **Output tab:** `spark.log`, following like `tail -f`, with scrollback.
 - **Where the numbers come from:** everything is read from `spark.log`. The termination time comes from LS-DYNA's own `termination time = ...` line, with `d3hsp` as a fallback. `status.out` is used for LS-DYNA's estimate when it is newer.
 - **Plain ASCII on purpose:** the view works on any terminal, including PuTTY. It needs at least 50x12 characters.
 - **Without a terminal** (e.g. in a script), `spark attach` and `spark run -y` fall back to the plain output.
+
+### Data and disk space
+
+The job view and the queue view show how much data a run writes and
+whether it will fit on the data disk:
+
+```
+ Data      41.2 GB so far, ~1.8 GB/h   ->  ~96 GB at the end
+ Disk      /work  212 GB free   ~55 GB still to come
+```
+
+- **Measured by the supervisor:** every 30 s (`data_poll`) it adds up the
+  files the run has written since it started (everything; results dominate)
+  and records them with the problem time, in `.spark/data.json`.
+- **Projected with problem time:** LS-DYNA writes output on problem-time
+  intervals, so the final size is the data so far plus the recent rate
+  (bytes per unit of problem time) up to the termination time. The first
+  d3plot state (the geometry) is left out of the rate. Until a few states
+  are written it says "measuring".
+- **The queue:** finished runs at their actual size, the current run at
+  its projection, and each pending run at the median of the runs that
+  ended normally (the current projection before any has). The space the
+  pending runs' cleanups will free (their old results) is subtracted from
+  what is still to come.
+- **Free space is measured again every 30 s**, since others write to the
+  same disk. Yellow `! tight` when what is still to come needs more than
+  80% of it, red `! will not fit` when it needs more than all of it.
+- **The disk** is `/work`, or `[data] disk = PATH` in `spark.ini`. Where
+  that does not exist, spark measures the run's own filesystem.
 
 ### Runlists (`spark rl`)
 
@@ -265,7 +296,7 @@ uses the `site/` directory of this checkout.
 |---|---|
 | `$SPARK_DYNA_HOME/versions.ini` | version key → binary directory, name, extra args (the v2.08 table, as data) |
 | `$SPARK_DYNA_HOME/defaults.cfg` | the default runjob.cfg, unless `default_cfg` points elsewhere |
-| `$SPARK_DYNA_HOME/spark.ini` | supervisor settings (heartbeat, kill grace, status polling (off), busy retry) and `[run] default_cfg` |
+| `$SPARK_DYNA_HOME/spark.ini` | supervisor settings (heartbeat, kill grace, status polling (off), busy retry, data_poll), `[run] default_cfg` and `[data] disk` (default `/work`) |
 | `~/.spark/spark.ini` | per-user overrides of `spark.ini` |
 
 **The default runjob.cfg** is what a run directory without `runjob.cfg`

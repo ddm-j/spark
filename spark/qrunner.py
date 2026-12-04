@@ -258,7 +258,8 @@ class Runner(object):
         self.log('#%d %s: %s (%s)' % (self.number(entry), entry['path'], outcome, detail))
         entry.update(status=qstate.DONE, outcome=outcome, detail=detail,
                      ran_from=state.get('started_at'), finished_at=end,
-                     wall=(end - start) if state.get('started_at') else None)
+                     wall=(end - start) if state.get('started_at') else None,
+                     data=state.get('data_bytes'))
         self.save(current=None)
 
     # -- requests ------------------------------------------------------------

@@ -162,6 +162,34 @@ class Layout(unittest.TestCase):
         self.assertIn('starting the next run...', text)
         self.assertIn('p pause', text)
 
+    def test_data_and_disk(self):
+        class FakeDisk(object):
+            path, free = '/work', 150 * 10 ** 9
+        q = self.sample()
+        v = self.view(q)
+        v.disk = FakeDisk()
+        text = self.text(v)
+        self.assertIn('Data       measuring', text)
+        self.assertIn('/work  150 GB free', text)
+        q['entries'][0]['data'] = 100 * 10 ** 9          # case01 ended normally
+        v = self.view(q)
+        v.disk = FakeDisk()
+        text = self.text(v)
+        self.assertIn('~100 GB per run  (1 finished)', text)
+        self.assertIn('the queue will not fit: ~200 GB still to come', text)
+        rows = qrender.screen(v, qrender.QueueUi(), 110, 30, now=NOW)
+        styles = [st for r in rows for t, st in r if 'will not fit' in t]
+        self.assertEqual(styles, ['bad'])
+        q2 = queue([entry(1, 'done', 'error', 100)], status='running')   # nothing pending
+        v2 = self.view(q2)
+        v2.disk = FakeDisk()
+        self.text(v2)
+        FakeDisk.free = 220 * 10 ** 9
+        self.assertIn('! tight', self.text(v))
+        FakeDisk.free = 900 * 10 ** 9
+        text = self.text(v)
+        self.assertNotIn('!', text.split('Disk')[1].splitlines()[0])
+
     def test_failed_queue(self):
         q = self.sample(status='failed')
         q['reason'] = 'n006 unreachable: no answer'

@@ -8,11 +8,12 @@ import collections
 import os
 import time
 
-from .. import jobstate, parse_dyna, sitecfg
+from .. import datarate, jobstate, parse_dyna, sitecfg
 
 SCROLLBACK = 20000           # spark.log lines kept for the Output tab
 READ_CHUNK = 1 << 20         # bytes of spark.log read per refresh
 D3HSP_RETRY = 15.0           # seconds between d3hsp look-ups for the end time
+DATA_EVERY = 5.0             # seconds between reads of .spark/data.json
 LOAD_BUDGET = 0.3            # seconds of log reading per refresh while catching up
 
 
@@ -24,6 +25,7 @@ class JobView(object):
         self.state = {}
         self.job = {}
         self.job_id = None
+        self.disk = None                # datarate.Disk, made on first use
         self._reset()
 
     def _reset(self):
@@ -36,6 +38,8 @@ class JobView(object):
         self.d3hsp_checked = 0.0
         self.term_source = None         # 'stdout' or 'd3hsp'
         self.loading = False            # still catching up with a big spark.log
+        self.samples = []               # (wall, t, bytes) from the supervisor
+        self.data_at = 0.0
 
     # -- polling -------------------------------------------------------------
     def refresh(self, now=None):
@@ -58,7 +62,29 @@ class JobView(object):
             self._read_log()
         changed = self._read_status_out() or changed
         changed = self._find_term_time(now) or changed
+        changed = self._read_data(now) or changed
         return changed
+
+    def _read_data(self, now):
+        changed = False
+        if now - self.data_at >= DATA_EVERY:
+            self.data_at = now
+            samples = datarate.read_samples(self.run_dir, self.job_id)
+            if samples != self.samples:
+                self.samples, changed = samples, True
+        if self.disk is None:
+            self.disk = datarate.Disk(self.run_dir)
+        return self.disk.refresh(now) or changed
+
+    def run_data(self):
+        """datarate.RunData of this job: projected while it runs, the
+        recorded total once it has finished."""
+        if self.status == jobstate.FINISHED:
+            written = self.state.get('data_bytes')
+            if written is None and self.samples:
+                written = self.samples[-1][2]
+            return datarate.RunData(written or 0, written)
+        return datarate.project(self.samples, self.progress.term_time)
 
     def _read_log(self):
         try:

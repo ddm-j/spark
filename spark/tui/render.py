@@ -10,7 +10,7 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 
 import time
 
-from .. import jobstate
+from .. import datarate, jobstate
 
 PROGRESS, OUTPUT = 'progress', 'output'
 TABS = (PROGRESS, OUTPUT)
@@ -216,6 +216,45 @@ def message_row(ui, width):
     return _pad(_fit([(' ' + text, style)], width), width, 'normal')
 
 
+FIT_STYLE = {datarate.NO_FIT: 'bad', datarate.TIGHT_FIT: 'warn'}
+
+
+def disk_segments(disk, to_come, what):
+    """'/work  212 GB free' and, when the data to come is known, whether it fits."""
+    if disk is None or disk.free is None:
+        return [('free space not known', 'dim')]
+    segs = [('%s  %s free' % (disk.path, datarate.size_text(disk.free)), 'normal')]
+    if to_come is None:
+        return segs
+    verdict = datarate.fit(to_come, disk.free)
+    if verdict == datarate.NO_FIT:
+        segs.append(('   ! the %s will not fit: ~%s still to come' % (
+            what, datarate.size_text(to_come)), 'bad'))
+    elif verdict == datarate.TIGHT_FIT:
+        segs.append(('   ! tight: ~%s still to come' % datarate.size_text(to_come), 'warn'))
+    else:
+        segs.append(('   ~%s still to come' % datarate.size_text(to_come), 'dim'))
+    return segs
+
+
+def job_data_rows(view):
+    data = view.run_data()
+    size = datarate.size_text
+    if view.status == jobstate.FINISHED:
+        if data.written:
+            return [_field('Data', [('%s written' % size(data.written), 'normal')])]
+        return []
+    if view.status not in (jobstate.RUNNING, jobstate.STOPPING, jobstate.KILLING):
+        return [_field('Disk', disk_segments(view.disk, None, 'run'))]
+    if data.final is None:
+        segs = [('%s so far' % size(data.written), 'normal'),
+                ('   measuring the rate...', 'dim')]
+    else:
+        segs = [('%s so far, ~%s/h' % (size(data.written), size(data.per_hour)), 'normal'),
+                ('   ->  ~%s at the end' % size(data.final), 'title')]
+    return [_field('Data', segs), _field('Disk', disk_segments(view.disk, data.to_come, 'run'))]
+
+
 def progress_rows(view, now, width):
     p = view.progress
     st = view.state
@@ -282,6 +321,7 @@ def progress_rows(view, now, width):
     if p.event:
         out += '   last: %s at %s' % (p.event, p.stamp[9:] if p.stamp else '?')
     rows.append(_field('Output', [(out, 'normal')]))
+    rows.extend(job_data_rows(view))
     rows.append([])
 
     warn = p.top_warnings(3)

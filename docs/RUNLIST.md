@@ -483,6 +483,16 @@ queue ETA = current run remaining + (pending entries) x typical run time
 - The view also shows the expected finish as a wall-clock time.
 - While the queue is paused, the queue ETA is shown as "paused".
 
+**Data and disk** (rows under the queue ETA): the same assumption applied
+to the data each run writes. Finished runs count at their measured size,
+the current run at its projection (problem-time based, see the README),
+pending runs at the median of the runs that ended normally. What the
+pending runs' cleanups will delete is subtracted from what is still to
+come, and that is compared with the free space on `/work`, re-measured
+every 30 s: yellow when tight (over 80%), red when it will not fit. Before
+anything can be projected the row says "measuring"; spark does not guess
+from earlier queues.
+
 ---
 
 ## 10. Phased plan

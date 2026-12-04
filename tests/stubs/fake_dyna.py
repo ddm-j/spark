@@ -245,6 +245,19 @@ def stamp():
 def cycle_line(cycle, t, dt, event):
     # real: "   16501 t 1.9536E-03 dt 1.18E-07 write d3dump01 file          12/02/26 14:52:03"
     out('%8d t %.4E dt %.2E %-29s%s' % (cycle, t, dt, event, stamp()))
+    if 'd3plot' in event:
+        write_state()
+
+
+def write_state():
+    """SPARK_STUB_DYNA_STATE_BYTES: grow d3plot by that much per state (the
+    first one, with the geometry, 5 times as much), so spark can measure it."""
+    size = int(os.environ.get('SPARK_STUB_DYNA_STATE_BYTES', '0'))
+    if size <= 0:
+        return
+    first = not os.path.exists('d3plot') or os.path.getsize('d3plot') == 0
+    with open('d3plot', 'ab') as fh:
+        fh.write(b'\0' * (size * (5 if first else 1)))
 
 
 def estimates(seconds):

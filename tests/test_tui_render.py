@@ -148,6 +148,31 @@ class Layout(ViewCase):
             self.assertIn(s, text)
         self.assertNotIn('runlist', text)
 
+    def test_data_rows(self):
+        from spark import datarate
+        GB = 10 ** 9
+        self.write_state()
+        self.log(lines=1000)
+        v = self.view()
+        self.assertIn('Data      0 B so far   measuring the rate...', self.text(v))
+        t_end = v.progress.term_time
+        datarate.add_sample(self.dir, 'J1', (0, 0.0, 0))
+        for k in range(6):          # 5 GB geometry, then 1 GB per tenth of the run
+            datarate.add_sample(self.dir, 'J1', ((k + 1) * 600.0, k * t_end / 10 + 1e-9,
+                                                 (5 + k) * GB))
+        v.data_at = 0
+        v.refresh()
+        v.disk.free = 4 * GB
+        text = self.text(v)
+        self.assertIn('10.0 GB so far, ~6.0 GB/h   ->  ~15.0 GB at the end', text)
+        self.assertIn('! the run will not fit: ~5.0 GB still to come', text)
+        v.disk.free = 500 * GB
+        self.assertIn('~5.0 GB still to come', self.text(v))
+        self.write_state(status=jobstate.FINISHED, outcome=jobstate.NORMAL,
+                         finished_at=time.time(), data_bytes=15 * GB)
+        v.refresh()
+        self.assertIn('Data      15.0 GB written', self.text(v))
+
     def test_runlist_position_in_header(self):
         self.write_state()
         jobstate.write_json(jobstate.path(self.dir, 'job.json'),

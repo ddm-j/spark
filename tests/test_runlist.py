@@ -10,7 +10,7 @@ import unittest
 
 from tests import helpers
 
-from spark import cfg, jobstate, qstate, runlist
+from spark import cfg, datarate, jobstate, qstate, runlist
 from spark.errors import SparkError
 
 FAST_SETTINGS = """[supervisor]
@@ -20,6 +20,7 @@ kill_grace = 1
 status_poll = 0
 busy_retry = 0.5
 keep_finished_days = 7
+data_poll = 0.2
 """
 LONG = dict(SPARK_STUB_DYNA_STEPS='600', SPARK_STUB_DYNA_PACE='0.05')
 
@@ -149,11 +150,15 @@ class Queue(unittest.TestCase):
         self.assertIn('runjob.cfg differs: memory 800', res.out)
         self.assertIn('no runjob.cfg (one is written when it starts)', res.out)
         self.assertFalse(os.path.exists(self.qdir))
-        res = self.start()
+        res = self.start(SPARK_STUB_DYNA_STATE_BYTES='1000')
         self.assertIn('started by runner pid', res.out)
         q = self.wait_ended()
         self.assertEqual(q['status'], 'finished', q)
         self.assertEqual(self.statuses(q), [('done', 'normal')] * 3)
+        # the data each run wrote: 6 d3plot states, the first 5 times bigger
+        for e in q['entries']:
+            self.assertGreaterEqual(e['data'], 10000, e)
+            self.assertTrue(datarate.read_samples(e['path'], e['job_id']))
         for d in self.dirs:
             conf, _ = cfg.load_layered(os.path.join(d, 'runjob.cfg'))
             legacy = cfg.load_legacy(os.path.join(d, 'runjob.cfg'))

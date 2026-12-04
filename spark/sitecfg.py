@@ -60,6 +60,7 @@ SETTING_DEFAULTS = {
     'status_poll': 0.0,      # seconds between "file" writes to d3kil (0 = off)
     'busy_retry': float(BUSY_RETRY_SECONDS),
     'keep_finished_days': 7.0,   # spark ls forgets finished jobs after this
+    'data_poll': 30.0,       # seconds between measurements of the data a run has written
 }
 
 

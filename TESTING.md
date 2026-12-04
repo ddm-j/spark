@@ -539,3 +539,31 @@ $SPARK rl runlist.dat
   Change the memory and press Enter: the Settings line in the view
   changes, and those runs get it in their `runjob.cfg` when they start.
 - [ ] The running run is not affected.
+
+# Data and disk space checklist
+
+## 40. A single run
+
+```bash
+cd ~/sparktest        # a model that writes d3plots for 10+ minutes
+$SPARK run -y
+```
+
+- [ ] The Data row says "measuring the rate..." at first, then after a few
+  d3plot states "X so far, ~Y/h -> ~Z at the end".
+- [ ] Compare Z with `du -sh` of the results once the run ends: within ~10%.
+- [ ] The Disk row shows `/work` and its free space. `df -h /work` agrees
+  within the rounding, and the number follows when someone writes or
+  deletes on /work (it updates every 30 s).
+- [ ] After the run: "Data  ... written".
+
+## 41. A queue
+
+- [ ] `spark rl`: the Data row says "measuring" until the first run has a
+  projection, then "~X per run (current run, projected) -> ~Y for the queue";
+  after the first run ends normally, "(1 finished)".
+- [ ] Runs with old d3plot results that the cleanup deletes lower "still to
+  come" by about their size (`du -sh` them before starting).
+- [ ] To check the colours, set `[data] disk` in `~/.spark/spark.ini` to a
+  small filesystem (e.g. a nearly full one): yellow `! tight`, red
+  `! the queue will not fit`. Remove the setting afterwards.
