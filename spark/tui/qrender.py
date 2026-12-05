@@ -60,9 +60,14 @@ def state_text(qv):
         return 'FAILED: %s' % (q.get('reason') or '?'), 'bad'
     if status == qstate.FINISHED:
         return qstate.describe(q), 'dim'
+    n = len(qv.running())
     if q.get('paused'):
-        return ('pausing after this run', 'warn') if q.get('current') is not None \
-            else ('paused', 'warn')
+        if n:
+            return ('pausing after %s' % ('this run' if n == 1 else 'the %d runs going' % n),
+                    'warn')
+        return 'paused', 'warn'
+    if q.get('node_failure'):
+        return '%s; %s' % (status, q['node_failure']), 'warn'
     return status or '?', 'good'
 
 
@@ -95,9 +100,11 @@ def eta_segments(qv, now):
         src = 'from %d finished run%s' % (n, '' if n == 1 else 's')
     else:
         src = 'from the current run'
-    detail = '   %d run%s left x ~%s, %s' % (eta.left, '' if eta.left == 1 else 's',
-                                             duration(eta.typical), src)
-    if eta.paused and q.get('current') is None:
+    detail = '   %d run%s left x ~%s%s, %s' % (
+        eta.left, '' if eta.left == 1 else 's', duration(eta.typical),
+        ' on %d node sets' % eta.groups if eta.groups > 1 else '', src)
+    running = len(qv.running())
+    if eta.paused and not running:
         return [('paused', 'warn'), (detail, 'dim')]
     if eta.seconds is None:
         return [('--', 'dim'), (detail, 'dim')]
@@ -105,7 +112,8 @@ def eta_segments(qv, now):
     segs = [('~ %s' % duration(eta.seconds), 'title'), ('  (finishes ~%s)' % finish, 'normal'),
             (detail, 'dim')]
     if eta.paused:
-        segs.append(('   pausing after this run', 'warn'))
+        segs.append(('   pausing after %s' % ('this run' if running == 1 else 'the runs going'),
+                     'warn'))
     return segs
 
 
@@ -124,7 +132,9 @@ def data_rows(qv):
     if d.total is None:
         segs = [('measuring', 'dim')]
         if d.written:
-            segs.append(('   %s written by the current run so far' % size(d.written), 'dim'))
+            segs.append(('   %s written by the %s so far'
+                         % (size(d.written), 'current run' if len(qv.running()) < 2
+                            else 'running runs'), 'dim'))
         data = _field('Data', segs)
     elif d.source is None:                      # nothing left to estimate
         data = _field('Data', [('~%s for the queue' % size(d.total), 'title')])
@@ -137,7 +147,58 @@ def data_rows(qv):
     return [data, _field('Disk', render.disk_segments(qv.disk, d.to_come, 'queue'))]
 
 
+def progress_segments(view, now, width, room):
+    """[bar pct  t / end  ETA] of a running job, or its state."""
+    status = view.status
+    if status not in (jobstate.RUNNING, jobstate.STOPPING, jobstate.KILLING):
+        return [render.describe_state(view, now)]
+    p = view.progress
+    frac = p.fraction()
+    pct = '  --.-%' if frac is None else '%6.1f%%' % (frac * 100)
+    eta = p.eta()
+    tail = '   t %s / %s   ETA %s' % (sci(p.t), sci(p.term_time),
+                                     duration(eta) if eta is not None else '--')
+    if room < 60:
+        tail = '   ETA %s' % (duration(eta) if eta is not None else '--')
+    bar_w = max(10, min(40, room - len(pct) - len(tail) - 2))
+    segs = [(bar(frac, bar_w), 'good' if frac is not None else 'dim'), (pct, 'title'),
+            (tail, 'normal')]
+    if status != jobstate.RUNNING:
+        segs.append(('   ' + render.describe_state(view, now)[0], 'warn'))
+    return segs
+
+
+MAX_RUNNING_ROWS = 4
+
+
+def running_rows(qv, now, width):
+    """Several runs going: one line each, '#n path  [bar] pct  ETA'."""
+    running = qv.running()
+    shown = running[:MAX_RUNNING_ROWS]
+    path_w = max(10, min(30, max(len(show_path(qv, e['path'])) for e in shown)))
+    rows = []
+    for i, e in enumerate(shown):
+        number = qv.entries.index(e) + 1
+        path = show_path(qv, e['path'])
+        if len(path) > path_w:
+            path = '...' + path[-(path_w - 3):]
+        head = [('#%-3d' % number, 'dim'), ('%-*s  ' % (path_w, path), 'title')]
+        view = qv.view(e)
+        room = width - LABEL_W - 4 - path_w - 2
+        if view is None or not view.state:
+            segs = [('starting...', 'dim')]
+        else:
+            segs = progress_segments(view, now, width, room)
+        label = 'Running' if i == 0 else ''
+        rows.append(_field(label, head + segs))
+    if len(running) > len(shown):
+        rows.append(_field('', [('and %d more' % (len(running) - len(shown)), 'dim')]))
+    return rows
+
+
 def current_rows(qv, now, width):
+    if len(qv.running()) > 1:
+        return running_rows(qv, now, width)
     entry = qv.current_entry()
     if entry is None:
         q = qv.queue
@@ -147,30 +208,16 @@ def current_rows(qv, now, width):
         else:
             text = 'no run going'
         return [_field('Current', [(text, 'dim')]), []]
-    view = qv.current
+    view = qv.view(entry)
     number = qv.entries.index(entry) + 1
-    rows = [_field('Current', [('#%d ' % number, 'dim'), (show_path(qv, entry['path']),
-                                                          'title')])]
+    head = [('#%d ' % number, 'dim'), (show_path(qv, entry['path']), 'title')]
+    if entry.get('nodes'):
+        head.append(('   on %s' % qstate.node_names(entry['nodes']), 'normal'))
+    rows = [_field('Current', head)]
     if view is None or not view.state:
         rows.append(_field('', [('starting...', 'dim')]))
         return rows
-    status = view.status
-    if status in (jobstate.RUNNING, jobstate.STOPPING, jobstate.KILLING):
-        p = view.progress
-        frac = p.fraction()
-        pct = '  --.-%' if frac is None else '%6.1f%%' % (frac * 100)
-        eta = p.eta()
-        tail = '   t %s / %s   ETA %s' % (sci(p.t), sci(p.term_time),
-                                         duration(eta) if eta is not None else '--')
-        bar_w = max(10, min(40, width - LABEL_W - len(pct) - len(tail) - 2))
-        segs = [(bar(frac, bar_w), 'good' if frac is not None else 'dim'), (pct, 'title'),
-                (tail, 'normal')]
-        if status != jobstate.RUNNING:
-            segs.append(('   ' + render.describe_state(view, now)[0], 'warn'))
-        rows.append(_field('', segs))
-    else:
-        text, style = render.describe_state(view, now)
-        rows.append(_field('', [(text, style)]))
+    rows.append(_field('', progress_segments(view, now, width, width - LABEL_W)))
     return rows
 
 
@@ -196,9 +243,10 @@ def table_rows(qv, ui, height, width, now):
     for i in range(ui.top, min(n, ui.top + body)):
         e = entries[i]
         st, result = qstate.result_text(e)
-        if e.get('status') == qstate.E_RUNNING and qv.current is not None and \
-                e.get('id') == qv.current_id and qv.current.status == jobstate.WAITING:
+        view = qv.view(e) if e.get('status') == qstate.E_RUNNING else None
+        if view is not None and view.status == jobstate.WAITING:
             result = 'waiting for nodes'
+        result = qstate.with_nodes(result, e)
         wall = qv.wall(e, now)
         path = show_path(qv, e['path'])
         if len(path) > path_w:
@@ -233,7 +281,7 @@ def footer(qv, ui, width):
         keys += [('u', 'key'), ('/', 'bar'), ('d', 'key'), (' move  ', 'bar'),
                  ('a', 'key'), (' add  ', 'bar'), ('x', 'key'), (' remove  ', 'bar'),
                  ('r', 'key'), ('/', 'bar'), ('i', 'key'), (' flags  ', 'bar'),
-                 ('c', 'key'), (' settings ', 'bar')]
+                 ('n', 'key'), (' nodes  ', 'bar'), ('c', 'key'), (' settings ', 'bar')]
     return _pad(_fit(keys, width), width, 'bar')
 
 
@@ -262,7 +310,8 @@ def screen(qv, ui, width, height, now=None):
         _field('Queue ETA', eta_segments(qv, now)),
     ]
     body += data_rows(qv)
-    body += (current_rows(qv, now, width) + [[], []])[:2]
+    cur = current_rows(qv, now, width)
+    body += cur + [[] for _ in range(2 - len(cur))]
     body.append([('-' * width, 'dim')])
     table_h = height - 3 - len(body)
     body += table_rows(qv, ui, table_h, width, now)

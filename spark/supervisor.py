@@ -235,7 +235,8 @@ class Supervisor(object):
         dead = [s for s in statuses if s.state == cluster.UNREACHABLE]
         if dead:
             # failure='nodes' tells a runlist this is not about this run
-            self.finish(FAILED, '; '.join(s.describe() for s in dead), failure='nodes')
+            self.finish(FAILED, '; '.join(s.describe() for s in dead), failure='nodes',
+                        dead_nodes=[s.node for s in dead])
             return
         busy = [s.describe() for s in statuses if s.state == cluster.BUSY]
         if busy:

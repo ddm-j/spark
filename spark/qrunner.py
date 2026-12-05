@@ -11,9 +11,15 @@ or writes d3kil: to stop the current job it queues the same request
 `spark stop` does.  It is the only process that writes queue.json; the CLI
 (and later the queue view) talk to it through QDIR/requests/.
 
-Whatever happens to one job, the queue goes on (like rl).  Two things stop
-it: the user (pause, halt, end), and a node that is unreachable when an
-entry is due to start, which fails the whole queue.
+Runs on the same nodes go one at a time, in queue order.  A run with nodes
+of its own (`spark queue nodes`) goes as soon as no run of this queue is on
+those nodes, so runs on separate nodes go at the same time.  A run that
+waits for its nodes holds its place: no later run may take any of them.
+
+Whatever happens to one job, the queue goes on (like rl).  The user stops it
+(pause, halt, end).  A node that is unreachable when a run is due to start
+fails that run and skips the runs not started on that node; the other runs
+go on, and the queue ends as failed once they are done.
 """
 from __future__ import absolute_import, division, print_function, unicode_literals
 
@@ -69,6 +75,7 @@ class Runner(object):
         self.queue = qstate.read_queue(qdir)
         if not self.queue:
             raise RuntimeError('no readable queue.json in %s' % qdir)
+        qstate.normalize(self.queue)
         self.settings = settings or sitecfg.load_settings()
         self.reg = registry.load()
         self.last_heartbeat = 0.0
@@ -101,6 +108,19 @@ class Runner(object):
 
     def pending(self):
         return [e for e in self.entries if e['status'] == qstate.PENDING]
+
+    def running(self):
+        return qstate.running_entries(self.queue)
+
+    def nodes(self, entry):
+        return set(qstate.entry_nodes(self.queue, entry))
+
+    def settle(self, entry):
+        """Move an entry that has just left `pending` to right after the
+        runs that are not pending, so the pending runs stay together at the
+        bottom (a run on its own nodes can start before earlier ones)."""
+        self.entries.remove(entry)
+        self.entries.insert(self._first_movable(), entry)
 
     def finish(self, status, reason=None):
         self.log('queue %s: %s (%s)' % (status, reason or '-', qstate.summary(self.queue)))
@@ -159,29 +179,57 @@ class Runner(object):
     def step(self):
         self.handle_requests()
         if self.term_received:
-            # the current job keeps running under its own supervisor
+            # the running jobs keep going under their own supervisors;
+            # spark rl --resume takes them over
             self.term_received = False
             self.save(paused=True)
             self.finish(qstate.FINISHED, 'runner terminated (SIGTERM)')
             return
-        if self.queue.get('current') is not None:
-            self.watch_current()
-        if self.queue.get('status') == qstate.RUNNING and self.queue.get('current') is None:
-            if not self.pending():
+        for entry in self.running():
+            self.watch(entry)
+        if self.queue.get('status') != qstate.RUNNING:
+            return
+        if not self.running() and not self.pending():
+            if self.queue.get('node_failure'):
+                self.finish(qstate.FAILED, self.queue['node_failure'])
+            else:
                 self.finish(qstate.FINISHED)
-                return
-            if not self.queue.get('paused'):
-                self.start_next()
+            return
+        if not self.queue.get('paused'):
+            self.start_ready()
         if self.queue.get('status') == qstate.RUNNING and \
                 time.time() - self.last_heartbeat >= self.settings['heartbeat']:
             self.save()
 
+    def start_ready(self):
+        """Start every pending run whose nodes are free of this queue's
+        runs, in queue order.  A run that has to wait reserves its nodes, so
+        later runs cannot keep it waiting for ever."""
+        taken = set()
+        queue_lane = False          # a run on the queue's nodes is going or waits
+        for e in self.running():
+            taken |= self.nodes(e)
+            queue_lane = queue_lane or not e.get('nodes')
+        for entry in list(self.pending()):
+            if self.queue.get('status') != qstate.RUNNING or self.queue.get('paused'):
+                return
+            if entry['status'] != qstate.PENDING:      # skipped by a node failure
+                continue
+            nodes = self.nodes(entry)
+            own = bool(entry.get('nodes'))
+            if nodes & taken or (queue_lane and not own):
+                taken |= nodes              # it waits, and holds its place
+                queue_lane = queue_lane or not own
+                continue
+            self.start_entry(entry)
+            if entry['status'] == qstate.E_RUNNING:
+                taken |= nodes
+                queue_lane = queue_lane or not own
+
     # -- one entry ---------------------------------------------------------
-    def start_next(self):
-        entry = self.pending()[0]
-        n, total = self.number(entry), len(self.entries)
+    def start_entry(self, entry):
         run_dir = entry['path']
-        settings = self.queue['settings']
+        settings = qstate.entry_settings(self.queue['settings'], entry)
         template = runlist.template_path(self.reg)
         chk = runlist.check_entry(run_dir, settings, self.reg, entry.get('restart', False),
                                   entry.get('infmak', False), template, self.qdir)
@@ -191,8 +239,11 @@ class Runner(object):
         statuses = cluster.query_nodes(settings['nodes'])
         dead = [s for s in statuses if s.state == cluster.UNREACHABLE]
         if dead:
-            self.fail_on_nodes(entry, '; '.join(s.describe() for s in dead))
+            self.fail_on_nodes(entry, [s.node for s in dead],
+                               '; '.join(s.describe() for s in dead))
             return
+        self.settle(entry)
+        n, total = self.number(entry), len(self.entries)
         conf = runlist.run_config(settings, entry.get('restart', False),
                                   entry.get('infmak', False))
         try:
@@ -210,31 +261,45 @@ class Runner(object):
         except SparkError as exc:
             self.fail_entry(entry, exc.message, qstate.REFUSED)
             return
-        self.log('#%d %s: runjob.cfg %s; job %s started' % (n, run_dir, how, job_id))
-        entry.update(status=qstate.E_RUNNING, job_id=job_id, started_at=time.time())
-        self.save(current=entry['id'])
+        self.log('#%d %s: runjob.cfg %s; job %s started on %s'
+                 % (n, run_dir, how, job_id,
+                    ' '.join(sitecfg.hostname(x) for x in settings['nodes'])))
+        entry.update(status=qstate.E_RUNNING, job_id=job_id, started_at=time.time(),
+                     ran_on=list(settings['nodes']))
+        self.queue['running'] = qstate.running_ids(self.queue) + [entry['id']]
+        self.save()
+
+    def _not_running(self, entry):
+        self.queue['running'] = [i for i in qstate.running_ids(self.queue)
+                                 if i != entry['id']]
 
     def fail_entry(self, entry, why, kind):
         self.log('#%d %s: not started: %s' % (self.number(entry), entry['path'], why))
         entry.update(status=qstate.E_FAILED, detail=why, failure=kind,
                      finished_at=time.time())
-        if self.queue.get('current') == entry['id']:
-            self.queue['current'] = None
+        self._not_running(entry)
+        self.settle(entry)
         self.save()
 
-    def fail_on_nodes(self, entry, why):
-        """A node is unreachable: facilities problem or resource conflict.
-        The whole queue fails (docs/RUNLIST.md §6.2)."""
+    def fail_on_nodes(self, entry, dead, why):
+        """Nodes are unreachable: a facilities problem or a resource
+        conflict, not a problem with this run.  The run fails, and the runs
+        not started that need any of those nodes are skipped; the others go
+        on (docs/RUNLIST.md §6.2)."""
         self.fail_entry(entry, why, qstate.NODES)
+        dead = set(dead) or self.nodes(entry)
+        skipped = 0
         for e in self.pending():
-            e.update(status=qstate.SKIPPED, detail='queue failed: %s' % why)
-        self.finish(qstate.FAILED, why)
+            if self.nodes(e) & dead:
+                e.update(status=qstate.SKIPPED, detail='%s' % why)
+                self.settle(e)
+                skipped += 1
+        self.log('%s: %d run%s on %s skipped' % (why, skipped, '' if skipped == 1 else 's',
+                                                   ' '.join(sitecfg.hostname(n)
+                                                            for n in sorted(dead))))
+        self.save(node_failure=why)
 
-    def watch_current(self):
-        entry = self.entry(self.queue['current'])
-        if entry is None:
-            self.save(current=None)
-            return
+    def watch(self, entry):
         state = jobstate.read_state(entry['path']) or {}
         if state.get('job_id') != entry.get('job_id'):
             self.end_entry(entry, jobstate.UNKNOWN, 'the job record was replaced (%s)'
@@ -242,8 +307,8 @@ class Runner(object):
             return
         if state.get('status') == jobstate.FINISHED:
             if state.get('outcome') == jobstate.FAILED and state.get('failure') == qstate.NODES:
-                self.queue['current'] = None
-                self.fail_on_nodes(entry, state.get('detail') or 'node unreachable')
+                self.fail_on_nodes(entry, state.get('dead_nodes') or self.nodes(entry),
+                                   state.get('detail') or 'node unreachable')
                 return
             self.end_entry(entry, state.get('outcome'), state.get('detail'), state)
             return
@@ -260,7 +325,8 @@ class Runner(object):
                      ran_from=state.get('started_at'), finished_at=end,
                      wall=(end - start) if state.get('started_at') else None,
                      data=state.get('data_bytes'))
-        self.save(current=None)
+        self._not_running(entry)
+        self.save()
 
     # -- requests ------------------------------------------------------------
     def handle_requests(self):
@@ -293,8 +359,11 @@ class Runner(object):
         if self.queue.get('paused'):
             return 'already paused'
         self.save(paused=True)
-        if self.queue.get('current') is not None:
-            return 'pausing: the current job runs to its end, then the queue waits'
+        n = len(self.running())
+        if n:
+            return ('pausing: the %s to %s end, then the queue waits'
+                    % ('current job runs' if n == 1 else '%d running jobs run' % n,
+                       'its' if n == 1 else 'their'))
         return 'paused'
 
     def do_resume(self, req):
@@ -305,17 +374,21 @@ class Runner(object):
 
     def do_halt(self, req):
         self.save(paused=True)
-        entry = self.entry(self.queue['current']) if self.queue.get('current') else None
-        if entry is None:
+        running = self.running()
+        if not running:
             return 'paused (no job was running)'
         how = 'kill' if req.get('kill') else 'stop'
-        jobstate.submit_request(entry['path'], how)
-        return ('%s sent to job %s in %s; the queue pauses when it ends'
-                % ('kill' if how == 'kill' else 'stop (sw1.)', entry.get('job_id'),
-                   entry['path']))
+        for entry in running:
+            jobstate.submit_request(entry['path'], how)
+        what = 'kill' if how == 'kill' else 'stop (sw1.)'
+        if len(running) == 1:
+            return ('%s sent to job %s in %s; the queue pauses when it ends'
+                    % (what, running[0].get('job_id'), running[0]['path']))
+        return ('%s sent to the %d running jobs (%s); the queue pauses when they end'
+                % (what, len(running), ', '.join('#%d' % self.number(e) for e in running)))
 
     def do_end(self, req):
-        if self.queue.get('current') is not None:
+        if self.running():
             raise SparkError('a job is running; pause or halt the queue first, and end '
                              'it once that job is over')
         self.finish(qstate.FINISHED, 'ended by %s' % req.get('user', '?'))
@@ -414,12 +487,57 @@ class Runner(object):
         e = self._pending_entry(req.get('entry'))
         restart = e.get('restart', False) if req.get('restart') is None else bool(req['restart'])
         infmak = e.get('infmak', False) if req.get('infmak') is None else bool(req['infmak'])
-        self._check(e['path'], restart, infmak)
+        self._check(e['path'], restart, infmak,
+                    qstate.entry_settings(self.queue['settings'], e))
         e.update(restart=restart, infmak=infmak)
         self.save()
         return '#%d %s: restart %s, infmak %s' % (self.number(e), e['path'],
                                                   'Y' if restart else 'N',
                                                   'Y' if infmak else 'N')
+
+    def do_nodes(self, req):
+        """Run an entry on nodes of its own (req['nodes']), or on the
+        queue's again (req['nodes'] empty)."""
+        e = self._pending_entry(req.get('entry'))
+        nodes = sorted(set(int(n) for n in req.get('nodes') or []))
+        if nodes == sorted(self.queue['settings']['nodes']):
+            nodes = []
+        trial = dict(e, nodes=nodes or None)
+        settings = qstate.entry_settings(self.queue['settings'], trial)
+        runlist.check_settings(settings, self.reg)
+        self._check(e['path'], e.get('restart', False), e.get('infmak', False), settings)
+        e['nodes'] = nodes or None
+        self.save()
+        where = ' '.join(sitecfg.hostname(n) for n in (nodes or self.queue['settings']['nodes']))
+        return '#%d %s: on %s%s' % (self.number(e), e['path'], where,
+                                    '' if nodes else " (the queue's nodes)")
+
+    def do_retry(self, req):
+        """Runs failed or skipped on a node go back to pending (once the node
+        is back), without waiting for the rest of the queue."""
+        again = [e for e in self.entries if e['status'] == qstate.SKIPPED or
+                 (e['status'] == qstate.E_FAILED and e.get('failure') == qstate.NODES)]
+        if not again:
+            return 'no runs failed or were skipped on a node'
+        problems = []
+        for e in again:
+            try:
+                self._check(e['path'], e.get('restart', False), e.get('infmak', False),
+                            qstate.entry_settings(self.queue['settings'], e))
+            except SparkError as exc:
+                problems.append(exc.message)
+        if problems:
+            raise SparkError('; '.join(problems))
+        moved = sorted(again, key=self.number)
+        for e in moved:
+            qstate.reset_entry(e)
+            self.entries.remove(e)
+        lo = self._first_movable()
+        self.entries[lo:lo] = moved
+        self.save(node_failure=None)
+        return '%d run%s back in the queue: %s' % (
+            len(moved), '' if len(moved) == 1 else 's',
+            ', '.join('#%d' % self.number(e) for e in moved))
 
     def do_settings(self, req):
         new = dict(self.queue['settings'])
@@ -431,7 +549,8 @@ class Runner(object):
         problems = []
         for e in self.pending():
             try:
-                self._check(e['path'], e.get('restart', False), e.get('infmak', False), new)
+                self._check(e['path'], e.get('restart', False), e.get('infmak', False),
+                            qstate.entry_settings(new, e))
             except SparkError as exc:
                 problems.append('#%d %s' % (self.number(e), exc.message))
         if problems:
@@ -439,3 +558,4 @@ class Runner(object):
                              % '; '.join(problems))
         self.save(settings=new)
         return 'settings for the runs that have not started: %s' % runlist.describe_settings(new)
+

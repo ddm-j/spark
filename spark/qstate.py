@@ -14,10 +14,18 @@ for `spark ls` and to find the queue a run directory belongs to.
 queue.json:
   queue_id, runlist, created_at, user, host, runner_pid, runner_starttime,
   heartbeat, status (starting | running | finished | failed), reason,
-  paused (bool), settings {nodes, version, memory, cleand}, current (entry
-  id or null), next_id, requests (history), removed [entries], and entries:
-  [{id, path, restart, infmak, status, job_id, outcome, detail, failure,
-    started_at, finished_at}] in queue order.
+  paused (bool), settings {nodes, version, memory, cleand}, running (entry
+  ids of the runs going now), node_failure (why runs were failed or skipped
+  on a node, or null), next_id, requests (history), removed [entries], and
+  entries: [{id, path, restart, infmak, nodes, status, job_id, outcome,
+  detail, failure, started_at, finished_at}] in queue order.
+
+An entry's `nodes` (null: the queue's) runs it on its own nodes; runs on
+nodes that do not overlap go at the same time (docs/RUNLIST.md section 7.1).
+Runs on the queue's nodes still go one at a time, even when the queue's
+nodes change while one runs.  `ran_on` records the nodes a run started on.
+Queues written before that have `current` (one entry id or null) instead
+of `running`; running_ids() reads both.
 
 Entry status: pending | running | done | failed | skipped.  `done` means the
 job ran to some outcome (the job's own: normal, stopped, error, ...);
@@ -81,6 +89,77 @@ def new_queue_id():
     return 'q%s-%04x' % (time.strftime('%Y%m%d-%H%M%S'), random.randint(0, 0xffff))
 
 
+def running_ids(queue):
+    """Ids of the entries going now (also from an older queue.json's
+    single `current`)."""
+    if queue.get('running') is not None:
+        return list(queue['running'])
+    return [queue['current']] if queue.get('current') is not None else []
+
+
+def running_entries(queue):
+    ids = running_ids(queue)
+    return [e for e in queue.get('entries') or [] if e.get('id') in ids]
+
+
+def normalize(queue):
+    """An older queue.json in today's layout (in place)."""
+    if 'running' not in queue:
+        queue['running'] = running_ids(queue)
+    queue.pop('current', None)
+    return queue
+
+
+def entry_nodes(queue, entry):
+    """The nodes an entry runs on: those it started on while it runs, else
+    its own, else the queue's."""
+    if entry.get('status') == E_RUNNING and entry.get('ran_on'):
+        return list(entry['ran_on'])
+    return list(entry.get('nodes') or (queue.get('settings') or {}).get('nodes') or [])
+
+
+def entry_settings(settings, entry):
+    """The queue settings with the entry's own nodes, if it has them."""
+    if not entry.get('nodes'):
+        return settings
+    out = dict(settings)
+    out['nodes'] = sorted(entry['nodes'])
+    return out
+
+
+def queue_nodes(queue):
+    """Every node the queue still needs: the queue's own, and those of runs
+    going or not started yet."""
+    nodes = set((queue.get('settings') or {}).get('nodes') or [])
+    for e in queue.get('entries') or []:
+        if e.get('status') in (PENDING, E_RUNNING):
+            nodes.update(entry_nodes(queue, e))
+    return sorted(nodes)
+
+
+def node_names(nodes):
+    return ' '.join(sitecfg.hostname(n) for n in nodes)
+
+
+def with_nodes(result, entry):
+    """The result text, plus the run's own nodes while it has not finished."""
+    if entry.get('nodes') and entry.get('status') in (PENDING, E_RUNNING):
+        where = 'on ' + node_names(entry['nodes'])
+        return '%s  (%s)' % (result, where) if result else where
+    return result
+
+
+def reset_entry(entry):
+    """A run failed or skipped on a node, back to pending.  Its last job (if
+    the supervisor failed it while waiting) is remembered, so resume does
+    not mistake it for a job this run started."""
+    if entry.get('job_id'):
+        entry['stale_job'] = entry['job_id']
+    for key in ('job_id', 'outcome', 'detail', 'failure', 'started_at', 'finished_at'):
+        entry.pop(key, None)
+    entry['status'] = PENDING
+
+
 def entry_ok(entry):
     return entry.get('status') == DONE and entry.get('outcome') in OK_OUTCOMES
 
@@ -126,7 +205,12 @@ def describe(queue):
     if status == FINISHED:
         return 'finished' + (' (%s)' % queue['reason'] if queue.get('reason') else '')
     if queue.get('paused'):
-        return 'pausing (after the current job)' if queue.get('current') else 'paused'
+        n = len(running_ids(queue))
+        if n:
+            return 'pausing (after the current job%s)' % ('' if n == 1 else 's')
+        return 'paused'
+    if queue.get('node_failure'):
+        return '%s; %s' % (status, queue['node_failure'])
     return status or '?'
 
 

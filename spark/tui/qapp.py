@@ -5,12 +5,15 @@
   Up Down PgUp PgDn Home End   select a run
   Enter            the job view of the selected run (q there comes back)
   p                pause / resume the queue
-  s / K            stop (sw1.) / force kill the current job; the queue goes on
-  H                halt: stop the current job and pause the queue
+  s / K            stop (sw1.) / force kill the selected running job (or the
+                   only one); the queue goes on
+  H                halt: stop every running job and pause the queue
   u / d            move the selected run up / down (runs not started only)
   a                add a directory after the selected run (path prompt)
   x                remove the selected run (not started only)
   r / i            toggle restart / infmak of the selected run
+  n                nodes of the selected run (not started only): on nodes of
+                   its own it goes alongside the others
   c                the queue form: settings (and flags) for the runs not started
 
 s, K, H and x ask first (y confirms).  Every change goes through the same
@@ -94,6 +97,7 @@ class QueueApp(object):
         self.open_job = None          # run dir to open in the job view
         self.popup_data = None        # request data for the open popup's action
         self.open_form = False        # open the queue form next
+        self.open_nodes = None        # entry whose nodes to pick next
 
     # -- loop ----------------------------------------------------------------
     def draw(self, scr):
@@ -135,6 +139,9 @@ class QueueApp(object):
             if self.open_form:
                 self.open_form = False
                 self.settings_form(scr)
+            if self.open_nodes is not None:
+                entry, self.open_nodes = self.open_nodes, None
+                self.pick_nodes(scr, entry)
             self.qv.refresh()
             dirty = True
 
@@ -189,6 +196,19 @@ class QueueApp(object):
         self.ui.message = ('saving...', 'warn')
         self.action = QueueAction(self.ui, 'settings', send)
         self.action.start()
+
+    def pick_nodes(self, scr, entry):
+        """Nodes of one run; saving sends them to the runner."""
+        from . import qnodes
+        number = self.qv.entries.index(entry) + 1 if entry in self.qv.entries else 0
+        picker = qnodes.NodePicker(self.qv.queue, entry, number)
+        result = qnodes.run(scr, picker)
+        self.attrs = init_screen(scr)
+        scr.clear()
+        if result != 'save':
+            self.ui.message = ('nodes unchanged', 'dim')
+            return
+        self.do('nodes', entry=entry['path'], nodes=picker.chosen())
 
     def _select_current(self):
         cur = self.qv.current_entry()
@@ -245,7 +265,7 @@ class QueueApp(object):
         elif ch == ord('k'):
             ui.message = ('force kill is a capital K (shift-k)', 'dim')
         elif ch in (ord('p'), ord('s'), ord('K'), ord('H'), ord('u'), ord('d'), ord('a'),
-                    ord('x'), ord('r'), ord('i'), ord('c'), ord('E')):
+                    ord('x'), ord('r'), ord('i'), ord('c'), ord('E'), ord('n')):
             self.edit_key(chr(ch))
         return None
 
@@ -278,7 +298,7 @@ class QueueApp(object):
                           'the queue runner is gone; "spark rl --resume" restarts it',
                           'warn')
             return
-        cur = qv.current_entry()
+        running = qv.running()
         sel = self.selected()
         self.popup_data = None
         if k == 'p':
@@ -289,9 +309,11 @@ class QueueApp(object):
             else:
                 self.open_form = True
         elif k == 'E':
-            if cur is not None:
-                ui.message = ('run #%d is still going: halt it first (H), then end the queue (E)'
-                              % (qv.entries.index(cur) + 1), 'warn')
+            if running:
+                ui.message = ('%s still going: halt first (H), then end the queue (E)'
+                              % ('run #%d is' % (qv.entries.index(running[0]) + 1)
+                                 if len(running) == 1 else '%d runs are' % len(running)),
+                              'warn')
                 return
             left = sum(1 for e in qv.entries if e.get('status') == qstate.PENDING)
             ui.popup = Popup('end', 'End the queue?',
@@ -301,10 +323,17 @@ class QueueApp(object):
                               'starts a new queue from the runlist.'],
                              yes='end the queue', no='go back')
         elif k in ('s', 'K', 'H'):
-            if cur is None:
+            if not running:
                 ui.message = ('no run is going', 'dim')
                 return
-            n = qv.entries.index(cur) + 1
+            cur = sel if sel in running else (running[0] if len(running) == 1 else None)
+            if cur is None and k != 'H':
+                ui.message = ('%d runs are going: select the one to %s (Up/Down)'
+                              % (len(running), 'stop' if k == 's' else 'kill'), 'warn')
+                return
+            if cur is not None:
+                n = qv.entries.index(cur) + 1
+                self.popup_data = {'run_dir': cur['path']}
             if k == 's':
                 ui.popup = Popup('stop', 'Stop run #%d gracefully?' % n,
                                  [cur['path'], '',
@@ -318,8 +347,11 @@ class QueueApp(object):
                                   'restart dump.  The queue goes on with the next run.'],
                                  style='bad', yes='kill this run', no='keep running')
             else:
+                self.popup_data = None
+                what = ('run #%d' % (qv.entries.index(running[0]) + 1) if len(running) == 1
+                        else 'the %d running runs' % len(running))
                 ui.popup = Popup('halt', 'Halt the queue?',
-                                 ['Stops run #%d and pauses the queue: nothing else' % n,
+                                 ['Stops %s and pauses the queue: nothing else' % what,
                                   'starts until you resume it (p) or end it (E).', '',
                                   'y  stop gracefully (sw1., writes a restart dump)',
                                   'K  kill now (no restart dump)'],
@@ -350,6 +382,11 @@ class QueueApp(object):
             self.do('flags', entry=sel['path'], restart=not sel.get('restart'))
         elif k == 'i':
             self.do('flags', entry=sel['path'], infmak=not sel.get('infmak'))
+        elif k == 'n':
+            if self.action is not None and self.action.is_alive():
+                ui.message = ('still working on the previous request', 'warn')
+            else:
+                self.open_nodes = sel
 
     def prompt_key(self, ch):
         import curses
@@ -377,12 +414,14 @@ class QueueApp(object):
             self.ui.message = ('still working on the previous request', 'warn')
             return
         qdir, settings = self.qdir, self.settings
-        cur = self.qv.current_entry()
         if action in ('stop', 'kill'):
-            if cur is None:
-                self.ui.message = ('no run is going', 'dim')
-                return
-            run_dir = cur['path']
+            run_dir = data.get('run_dir')
+            if run_dir is None:
+                cur = self.qv.current_entry()
+                if cur is None:
+                    self.ui.message = ('no run is going', 'dim')
+                    return
+                run_dir = cur['path']
             if action == 'stop':
                 fn = lambda out: control.stop(run_dir, assume_yes=True, out=out)
             else:

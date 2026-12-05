@@ -567,3 +567,51 @@ $SPARK run -y
 - [ ] To check the colours, set `[data] disk` in `~/.spark/spark.ini` to a
   small filesystem (e.g. a nearly full one): yellow `! tight`, red
   `! the queue will not fit`. Remove the setting afterwards.
+
+# Runlist Q4 checklist (runs on nodes of their own)
+
+## 42. Upgrading under your live queue
+
+The queue that is running now was started by the old version. The running
+job is never touched; only the queue runner is replaced.
+
+```bash
+cd <the runlist's folder>
+$SPARK queue status            # note "runner pid" (also in .spark/queues/<runlist>/queue.json)
+git -C <spark checkout> pull
+kill <runner pid>              # SIGTERM: the runner ends; the job keeps running
+$SPARK rl --resume runlist.dat # the new runner takes the running job over
+```
+
+- [ ] `spark queue` shows the same run going, with its progress, and the
+  runs left as pending.
+- [ ] `spark ls`: the job is still running, under the same job id.
+
+## 43. Two runs at once
+
+With two free nodes the queue does not use (here n009 n010):
+
+- [ ] In the queue view, select a run that has not started and press `n`.
+  The picker shows the nodes live, and "in use now by this queue" for the
+  queue's nodes. Tick n009 n010 only, Enter.
+- [ ] Within a few seconds the view shows a **Running** block with both
+  runs, the run moves up next to the running one, and its Result column
+  says "on n009 n010". `cat <its folder>/runjob.cfg`: `nodes: 9 10`.
+- [ ] `ssh n009 ps -A | grep dyna` shows LS-DYNA there.
+- [ ] Queue ETA says "on 2 node sets" and drops accordingly.
+- [ ] When the run on the queue's nodes ends, the next run on the queue's
+  nodes starts; the one on n009 n010 is unaffected.
+- [ ] `s` with a pending run selected says to select the run to stop;
+  with a running run selected it stops that one only.
+- [ ] `spark queue nodes N --default` puts a pending run back on the
+  queue's nodes.
+
+## 44. Node failure with two node sets (optional)
+
+Only if you can make a node unreachable safely: with runs on n005 n006 and
+on n009 n010, make n009 unreachable before its next run starts.
+
+- [ ] That run is `FAIL  not started: n009 unreachable`, the pending runs on
+  n009 are `skip`, the header says "running; n009 unreachable", and the
+  runs on n005 n006 go on.
+- [ ] Once n009 is back, `spark queue retry` puts them back and they start.

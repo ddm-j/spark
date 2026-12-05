@@ -12,6 +12,7 @@ from tests import helpers
 from spark import jobstate, qstate, sitecfg
 from spark.tui import qrender, render
 from spark.tui.qapp import complete_path
+from spark.tui import qnodes
 from spark.tui.qmodel import QueueView, median, queue_eta
 
 SETTINGS = dict(sitecfg.SETTING_DEFAULTS)
@@ -105,6 +106,41 @@ class Eta(unittest.TestCase):
     def test_finished_queue_has_no_eta(self):
         q = queue([entry(1, 'done', 'normal', 1000)], status='finished')
         self.assertIsNone(queue_eta(q, None, NOW).seconds)
+
+
+class ParallelEta(unittest.TestCase):
+    """Runs on separate nodes go at the same time (docs/RUNLIST.md 7.1)."""
+
+    def runs(self, own4):
+        e1, e2 = entry(1, 'running'), entry(2, 'running')
+        e2['nodes'] = [7, 8]
+        e4 = entry(4, 'pending')
+        e4['nodes'] = own4
+        e5 = entry(5, 'pending')
+        e5['nodes'] = [9]
+        q = queue([entry(0, 'done', 'normal', 1000), e1, e2, entry(3, 'pending'), e4, e5])
+        q['running'] = [1, 2]
+        views = {1: FakeCurrent(eta=600, elapsed=100), 2: FakeCurrent(eta=300, elapsed=100)}
+        return q, views
+
+    def test_busiest_node_set(self):
+        q, views = self.runs([7, 8])
+        eta = queue_eta(q, views, NOW)
+        # n005 n006: 600 + 1000; n007 n008: 300 + 1000; n009: 1000
+        self.assertEqual(eta.seconds, 1600)
+        self.assertEqual(eta.groups, 3)
+        self.assertEqual(eta.left, 3)
+
+    def test_shared_nodes_join_the_sets(self):
+        q, views = self.runs([6, 7])            # links n005 n006 with n007 n008
+        eta = queue_eta(q, views, NOW)
+        self.assertEqual(eta.seconds, 600 + 300 + 1000 + 1000)
+        self.assertEqual(eta.groups, 2)
+
+    def test_older_queue_json_with_current(self):
+        q = queue([entry(1, 'running'), entry(2, 'pending')], current=1)
+        self.assertEqual(qstate.running_ids(q), [1])
+        self.assertEqual(queue_eta(q, FakeCurrent(eta=100, elapsed=100), NOW).seconds, 300)
 
 
 class Layout(unittest.TestCase):
@@ -223,6 +259,30 @@ class Layout(unittest.TestCase):
             for h in (10, 16, 40):
                 self.text(v, ui, w, h)
 
+    def test_two_runs_going(self):
+        e3 = entry(3, 'running')
+        e3['nodes'] = [7, 8]
+        e4 = entry(4, 'pending')
+        e4['nodes'] = [9]
+        q = queue([entry(1, 'done', 'normal', 3000), entry(2, 'running'), e3, e4,
+                   entry(5, 'pending')])
+        q['running'] = [2, 3]
+        text = self.text(self.view(q))
+        self.assertIn('Running    #2  case02', text)
+        self.assertIn('#3  case03', text)
+        self.assertIn('on n007 n008', text)
+        self.assertIn('on n009', text)
+        self.assertIn('n nodes', text)
+        self.assertIn('2 runs left x ~50m 00s on 2 node sets, from 1 finished run', text)
+        q['paused'] = True
+        self.assertIn('pausing after the 2 runs going', self.text(self.view(q)))
+        q['paused'] = False
+        q['node_failure'] = 'n011 unreachable: no answer'
+        self.assertIn('running; n011 unreachable', self.text(self.view(q)))
+        for w in (60, 80, 200):
+            for h in (16, 40):
+                self.text(self.view(q), qrender.QueueUi(), w, h)
+
     def test_popup_and_prompt(self):
         v = self.view(self.sample())
         ui = qrender.QueueUi()
@@ -246,3 +306,58 @@ class Completion(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Picker(unittest.TestCase):
+    def picker(self):
+        e2 = entry(2, 'running')
+        e2['nodes'] = [7, 8]
+        q = queue([entry(1, 'running'), e2, entry(3, 'pending')])
+        q['running'] = [1, 2]
+        return qnodes.NodePicker(q, q['entries'][2], 3)
+
+    def text(self, p, w=100, h=20):
+        rows = qnodes.screen(p, w, h, now=NOW)
+        self.assertEqual(len(rows), h)
+        for r in rows:
+            self.assertEqual(sum(len(t) for t, _ in r), w, r)
+        return '\n'.join(render.plain(rows))
+
+    def test_pick_own_nodes(self):
+        p = self.picker()
+        self.assertEqual(sorted(p.nodes), [5, 6])
+        text = self.text(p)
+        self.assertIn('nodes of run #3', text)
+        self.assertIn("the queue's nodes: runs one after another", text)
+        self.assertIn('in use now by this queue: n005 by #1, n006 by #1', text)
+        for k in ('space', 'right', 'space'):           # untick n005, n006
+            p.key(k)
+        self.assertEqual(p.nodes, set())
+        p.key('enter')
+        self.assertIsNone(p.result)
+        self.assertIn('tick at least one node', self.text(p))
+        while p.focused() != 9:
+            p.key('right')
+        p.key('space')
+        p.key('right')
+        p.key('space')
+        self.assertIn('own nodes: starts as soon as', self.text(p))
+        p.key('enter')
+        self.assertEqual(p.result, 'save')
+        self.assertEqual(p.chosen(), [9, 10])
+
+    def test_shared_and_back_to_default(self):
+        p = self.picker()
+        while p.focused() != 7:
+            p.key('right')
+        p.key('space')
+        text = self.text(p)
+        self.assertIn('shares n005 n006 with the queue', text)
+        self.assertIn('n007 by #2', text)
+        p.key('D')
+        self.assertEqual(p.chosen(), [])
+        p.key('enter')
+        self.assertEqual(p.result, 'quit')             # nothing changed
+        for w in (40, 60, 80, 200):
+            for h in (10, 14, 40):
+                self.text(p, w, h)

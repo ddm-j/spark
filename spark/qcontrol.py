@@ -98,14 +98,13 @@ def status(qdir, out=sys.stdout):
     _say(out, 'queue     %s  %s  (%d of %d)' % (queue.get('queue_id'), state_line(queue),
                                                  done, len(entries)))
     _say(out, 'settings  %s' % describe_settings(queue['settings']))
-    current = None
-    for e in entries:
-        if e['id'] == queue.get('current'):
-            current = e
-    if current:
+    for i, current in enumerate(qstate.running_entries(queue)):
         state = jobstate.read_state(current['path']) or {}
-        _say(out, 'current   #%d %s' % (entries.index(current) + 1, current['path']))
-        _say(out, '          job %s %s' % (current.get('job_id'), describe_job(state)))
+        _say(out, '%-9s #%d %s' % ('running' if i == 0 else '', entries.index(current) + 1,
+                                   current['path']))
+        _say(out, '          job %s %s, on %s' % (current.get('job_id'), describe_job(state),
+                                                 qstate.node_names(qstate.entry_nodes(queue,
+                                                                               current))))
     _say(out, '')
     now = time.time()
     rows = []
@@ -120,6 +119,7 @@ def status(qdir, out=sys.stdout):
                 wall = _elapsed(now - state['started_at'])
             elif state.get('status') == jobstate.WAITING:
                 result = 'waiting for nodes'
+        result = qstate.with_nodes(result, e)
         rows.append(('%d' % i, st, flag_marks(e.get('restart'), e.get('infmak')), e['path'],
                      result, wall))
     header = ('#', 'St', 'R I', 'Path', 'Result', 'Wall')
@@ -167,11 +167,14 @@ def request(qdir, action, out=sys.stdout, **data):
 
 def halt(qdir, assume_yes=False, kill=False, out=sys.stdout):
     queue = load(qdir)
-    current = [e for e in queue.get('entries') or [] if e['id'] == queue.get('current')]
-    if current and not assume_yes and sys.stdin.isatty():
-        out.write('%s job %s in %s and pause the queue? [y/N] '
-                  % ('Force kill (no restart dump)' if kill else 'Stop (sw1.)',
-                     current[0].get('job_id'), current[0]['path']))
+    running = qstate.running_entries(queue)
+    if running and not assume_yes and sys.stdin.isatty():
+        what = ('job %s in %s' % (running[0].get('job_id'), running[0]['path'])
+                if len(running) == 1 else
+                'the %d running jobs (%s)' % (len(running),
+                                              ', '.join(e['path'] for e in running)))
+        out.write('%s %s and pause the queue? [y/N] '
+                  % ('Force kill (no restart dump)' if kill else 'Stop (sw1.)', what))
         out.flush()
         if sys.stdin.readline().strip().lower() not in ('y', 'yes'):
             _say(out, 'not halted')
@@ -225,6 +228,6 @@ def ls_rows(settings=None):
         done = sum(1 for e in entries if e['status'] not in (qstate.PENDING, qstate.E_RUNNING))
         rows.append((queue['queue_id'], state_line(queue, settings),
                      '%d/%d' % (done, len(entries)),
-                     ','.join('%d' % n for n in queue['settings']['nodes']),
+                     ','.join('%d' % n for n in qstate.queue_nodes(queue)),
                      queue.get('runlist', '?')))
     return rows

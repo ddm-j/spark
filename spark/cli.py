@@ -161,6 +161,13 @@ def cmd_queue(args):
         return qcontrol.request(qdir, 'flags', entry=_entry_ref(args.entry),
                                 restart=_flag(args.restart, args.no_restart),
                                 infmak=_flag(args.infmak, args.no_infmak))
+    if action == 'nodes':
+        if bool(args.nodes) == bool(args.default):
+            raise SparkError('give --nodes LIST, or --default for the queue\'s nodes')
+        return qcontrol.request(qdir, 'nodes', entry=_entry_ref(args.entry),
+                                nodes=[] if args.default else _nodes(args.nodes))
+    if action == 'retry':
+        return qcontrol.request(qdir, 'retry')
     if action == 'settings':
         data = {}
         if args.cfg:
@@ -345,12 +352,12 @@ def build_parser():
                                      'keeps going)')
     q.add_argument('--plain', action='store_true', help='print the status instead')
     qsub.add_parser('status', help='the queue, run by run, as plain text')
-    qsub.add_parser('pause', help='pause once the current job ends')
+    qsub.add_parser('pause', help='start no more runs (those going run to their end)')
     qsub.add_parser('resume', help='resume a paused queue')
-    q = qsub.add_parser('halt', help='stop the current job (sw1.) and pause the queue')
+    q = qsub.add_parser('halt', help='stop the running jobs (sw1.) and pause the queue')
     q.add_argument('-y', '--yes', action='store_true', help='do not ask for confirmation')
     q.add_argument('--kill', action='store_true',
-                   help='force kill the current job instead (no restart dump)')
+                   help='force kill the running jobs instead (no restart dump)')
     qsub.add_parser('end', help='end a paused queue (the runs left stay pending)')
     q = qsub.add_parser('add', help='add a run directory')
     q.add_argument('dir')
@@ -368,6 +375,13 @@ def build_parser():
     q.add_argument('--no-restart', action='store_true')
     q.add_argument('--infmak', action='store_true')
     q.add_argument('--no-infmak', action='store_true')
+    q = qsub.add_parser('nodes', help='run a run that has not started on nodes of its own '
+                                      '(it goes alongside the others once they are free)')
+    q.add_argument('entry', help='number or path')
+    q.add_argument('--nodes', metavar='LIST', help='e.g. 9,10 or n009,n010')
+    q.add_argument('--default', action='store_true', help="back to the queue's nodes")
+    qsub.add_parser('retry', help='runs failed or skipped on an unreachable node: back '
+                                  'in the queue (once the node is back)')
     q = qsub.add_parser('settings', help='change the settings for the runs not started yet')
     q.add_argument('--nodes', metavar='LIST', help='e.g. 5,6 or n005,n006')
     q.add_argument('--version', dest='dyna_version', metavar='KEY', help='LS-DYNA version key')

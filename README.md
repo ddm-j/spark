@@ -192,9 +192,12 @@ bin/spark rl -y -d runlist.dat        # start without asking, return at once
 bin/spark rl -y --cfg team.cfg --restart 4 runlist.dat
 bin/spark queue                       # the queue view (q closes it; the queue keeps going)
 bin/spark queue status                # the same, as plain text (ok / FAIL / skip per run)
-bin/spark queue pause                 # pause after the current job; resume continues
-bin/spark queue halt                  # stop the current job (sw1.) and pause
+bin/spark queue pause                 # start no more runs (those going finish); resume continues
+bin/spark queue halt                  # stop the running jobs (sw1.) and pause
 bin/spark queue add DIR | rm N | mv N --to M | flags N --restart
+bin/spark queue nodes N --nodes 9,10  # run N on nodes of its own, alongside the others
+bin/spark queue nodes N --default     # back on the queue's nodes
+bin/spark queue retry                 # runs failed or skipped on a dead node: back in the queue
 bin/spark queue settings --memory 800 # for the runs not started yet
 bin/spark rl --resume runlist.dat     # continue an ended, failed or lost queue
 ```
@@ -215,15 +218,24 @@ bin/spark rl --resume runlist.dat     # continue an ended, failed or lost queue
 - **Everything is checked first:** `dyn.k`, the restart dump, the path, the
   cfg rj would read, the nodes. Runs that would lose `d3plot` results to the
   cleanup need an extra confirmation (`--delete-results` with `-y`).
+- **Runs on nodes of their own.** When nodes free up mid-queue, give runs
+  that have not started their own nodes (`n` in the queue view, or
+  `spark queue nodes N --nodes 9,10`). Such a run starts as soon as no run
+  of the queue is on those nodes, so two (or more) runs go at once. Runs on
+  the same nodes still go one at a time, in queue order, and a run waiting
+  for its nodes keeps its place: later runs cannot take them first.
 - **The queue goes on** after an error, a stop (`spark stop`) or a kill of
-  the current job, and past a run that cannot start (e.g. its `dyn.k` is
-  gone), as `rl` does. A **node that is unreachable** when a run is due to
-  start fails the whole queue; the runs left are marked skipped, and
-  `spark rl --resume` runs them once the node is back.
+  a job, and past a run that cannot start (e.g. its `dyn.k` is gone), as
+  `rl` does. A **node that is unreachable** when a run is due to start fails
+  that run and skips the runs not started on that node; runs on other nodes
+  go on, and the queue ends as failed. `spark queue retry` (while it runs)
+  or `spark rl --resume` (after) runs them once the node is back.
 - **Each run is an ordinary spark job:** `spark attach`, `stop` and `kill`
   work in its directory, and the job view shows `runlist 4/30`.
-- **The queue runner is detached** like a job's supervisor. If it dies, the
-  current job keeps running; `spark rl --resume` takes it over.
+- **The queue runner is detached** like a job's supervisor. If it dies, or
+  you stop it to pick up a new version of spark (`kill <runner pid>`, shown
+  by `spark queue status`), the running jobs keep going; `spark rl --resume`
+  takes them over.
 - **Queue view** (`spark queue`, or `spark rl` without `-d`):
 
   ```

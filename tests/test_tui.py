@@ -367,8 +367,8 @@ class QueueTui(TuiHarness, unittest.TestCase):
             for d in self.cases:
                 if (jobstate.read_state(d) or {}).get('status') in jobstate.ACTIVE:
                     self.spark_cmd('kill', '-y', d)
-            helpers.wait_for(lambda: (qstate.read_queue(self.qdir) or {}).get('current')
-                             is None, 20)
+            helpers.wait_for(lambda: not qstate.running_ids(qstate.read_queue(self.qdir)
+                                                             or {}), 20)
             self.spark_cmd('queue', 'end')
         self.tmp_ctx.__exit__(None, None, None)
 
@@ -461,6 +461,42 @@ class QueueTui(TuiHarness, unittest.TestCase):
         self.wait_screen(pane, '[exit 0]')
         self.assertIn('3 runs: 2 ok, 1 failed', self.screen(pane))
 
+    def test_nodes_from_the_view_two_runs_at_once(self):
+        rc, out = self.spark_cmd('rl', '-y', '-d', 'runlist.dat', SPARK_STUB_DYNA_STEPS='600',
+                                 SPARK_STUB_DYNA_PACE='0.1')
+        self.assertEqual(rc, 0, out)
+        pane = self.open_pane('queue')
+        self.wait_screen(pane, 'Current    #1 case01')
+        self.wait_screen(pane, 't 1.')
+        # n on case03: n007 n008 instead of the queue's n005 n006
+        self.keys(pane, 'Down', 'Down', 'n')
+        self.wait_screen(pane, 'nodes of run #3')
+        self.wait_screen(pane, 'in use now by this queue: n005 by #1')
+        self.keys(pane, 'Space', 'Right', 'Space', 'Right', 'Space', 'Right', 'Space')
+        self.wait_screen(pane, 'own nodes: starts as soon as')
+        self.keys(pane, 'Enter')
+        self.wait_screen(pane, 'Running    #1')
+        self.wait_screen(pane, '#2  case03')
+        self.wait_queue(lambda q: len(q['running']) == 2)
+        self.assertEqual(self.order(), ['case01', 'case03', 'case02'])
+        self.assertIn('on n007 n008', self.screen(pane))
+        # s needs a running run selected when two are going
+        self.keys(pane, 'End', 's')
+        self.wait_screen(pane, 'select the one to stop')
+        self.keys(pane, 'Home', 's')
+        self.wait_screen(pane, 'Stop run #1 gracefully?')
+        self.keys(pane, 'y')
+        self.wait_screen(pane, '#3  case02')              # next on n005 n006
+        self.assertEqual(jobstate.read_state(self.cases[2])['status'], 'running')
+        # H stops both and pauses
+        self.keys(pane, 'H')
+        self.wait_screen(pane, 'Stops the 2 running runs')
+        self.keys(pane, 'y')
+        self.wait_queue(lambda q: not q['running'] and q['entries'][2].get('outcome'))
+        self.wait_screen(pane, 'finished')
+        self.keys(pane, 'q')
+        self.wait_screen(pane, '[exit 0]')
+
     def test_halt_with_kill_then_end(self):
         rc, out = self.spark_cmd('rl', '-y', '-d', 'runlist.dat', SPARK_STUB_DYNA_STEPS='600',
                                  SPARK_STUB_DYNA_PACE='0.1')
@@ -471,7 +507,7 @@ class QueueTui(TuiHarness, unittest.TestCase):
         self.wait_screen(pane, 'K = kill')
         self.keys(pane, 'K')
         self.wait_queue(lambda q: q['entries'][0].get('outcome') == 'killed'
-                        and q.get('current') is None)
+                        and not qstate.running_ids(q))
         self.assertTrue(self.queue()['paused'])
         self.assertEqual(self.queue()['entries'][1]['status'], 'pending')
         self.wait_screen(pane, 'E end')

@@ -6,6 +6,7 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 import os
 import shutil
 import signal
+import time
 import unittest
 
 from tests import helpers
@@ -414,6 +415,194 @@ class Queue(unittest.TestCase):
         self.spark('stop', '-y', cwd=self.dirs[0])
         self.wait_entry(1, lambda e: e['status'] == 'done')
         self.assertEqual(self.queue()['entries'][0]['outcome'], 'stopped')
+        self.wait_job_running(self.dirs[1])
+
+
+    # -- runs on nodes of their own (docs/RUNLIST.md section 7.1) ---------
+    def names(self, q=None):
+        return [os.path.basename(e['path']) for e in (q or self.queue())['entries']]
+
+    def test_own_nodes_run_alongside(self):
+        self.start(**LONG)
+        self.wait_job_running(self.dirs[0])
+        res = self.spark('queue', 'nodes', '3', '--nodes', '7,8')
+        self.assertEqual(res.rc, 0, res)
+        self.assertIn('on n007 n008', res.out)
+        self.wait_job_running(self.dirs[2])
+        self.assertEqual(jobstate.read_state(self.dirs[0])['status'], 'running')
+        q = self.wait_queue(lambda q: len(q['running']) == 2)
+        # started runs move up, above the runs not started
+        self.assertEqual(self.names(q), ['case01', 'case03', 'case02'])
+        self.assertEqual(sorted(q['running']), [1, 3])
+        conf, _ = cfg.load_layered(os.path.join(self.dirs[2], 'runjob.cfg'))
+        self.assertEqual(conf.nodes, [7, 8])
+        self.assertEqual(jobstate.read_job(self.dirs[2])['queue']['number'], 2)
+        res = self.spark('queue', 'status')
+        self.assertIn('on n007 n008', res.out)
+        self.assertIn('job %s' % q['entries'][1]['job_id'], res.out)
+        self.assertIn('5,6,7,8', self.spark('ls').out)
+        # case02 is on the queue's nodes: it waits for case01, not case03
+        self.assertIsNone(jobstate.read_state(self.dirs[1]))
+        self.spark('stop', '-y', cwd=self.dirs[0])
+        self.wait_job_running(self.dirs[1])
+        self.assertEqual(jobstate.read_state(self.dirs[2])['status'], 'running')
+        conf, _ = cfg.load_layered(os.path.join(self.dirs[1], 'runjob.cfg'))
+        self.assertEqual(conf.nodes, [5, 6])
+        # halt stops every running job
+        res = self.spark('queue', 'halt', '-y')
+        self.assertEqual(res.rc, 0, res)
+        self.assertIn('the 2 running jobs', res.out)
+        q = self.wait_queue(lambda q: not q['running'])
+        self.assertEqual(self.statuses(q), [('done', 'stopped')] * 3)
+        self.assertTrue(q['paused'])
+
+    def test_queue_nodes_changed_mid_run_still_one_at_a_time(self):
+        self.start(**LONG)
+        self.wait_job_running(self.dirs[0])
+        self.wait_queue(lambda q: q['running'] == [1])
+        self.assertEqual(self.queue()['entries'][0]['ran_on'], [5, 6])
+        res = self.spark('queue', 'settings', '--nodes', '7,8')
+        self.assertEqual(res.rc, 0, res)
+        time.sleep(2)
+        self.assertIsNone(jobstate.read_state(self.dirs[1]))
+        self.assertIn('5,6,7,8', self.spark('ls').out)
+        self.spark('stop', '-y', cwd=self.dirs[0])
+        self.wait_job_running(self.dirs[1])
+        conf, _ = cfg.load_layered(os.path.join(self.dirs[1], 'runjob.cfg'))
+        self.assertEqual(conf.nodes, [7, 8])
+
+    def test_waiting_run_holds_its_place(self):
+        self.start('--paused', **LONG)
+        self.spark('queue', 'nodes', '2', '--nodes', '6,7')
+        self.spark('queue', 'nodes', '3', '--nodes', '7,8')
+        res = self.spark('queue', 'resume')
+        self.assertEqual(res.rc, 0, res)
+        self.wait_job_running(self.dirs[0])
+        # case02 waits for n006; case03 would fit on n007 n008, but case02
+        # was first and needs n007, so case03 waits too
+        time.sleep(2)
+        self.assertIsNone(jobstate.read_state(self.dirs[1]))
+        self.assertIsNone(jobstate.read_state(self.dirs[2]))
+        self.spark('stop', '-y', cwd=self.dirs[0])
+        self.wait_job_running(self.dirs[1])
+        self.assertIsNone(jobstate.read_state(self.dirs[2]))
+        self.spark('stop', '-y', cwd=self.dirs[1])
+        self.wait_job_running(self.dirs[2])
+
+    def test_nodes_back_to_the_queues(self):
+        self.start('--paused')
+        res = self.spark('queue', 'nodes', 'case02', '--nodes', '7')
+        self.assertEqual(res.rc, 0, res)
+        self.assertEqual(self.queue()['entries'][1]['nodes'], [7])
+        res = self.spark('queue', 'nodes', '2', '--default')
+        self.assertEqual(res.rc, 0, res)
+        self.assertIn("(the queue's nodes)", res.out)
+        self.assertIsNone(self.queue()['entries'][1]['nodes'])
+        res = self.spark('queue', 'nodes', '2', '--nodes', '99')
+        self.assertEqual(res.rc, 1, res)
+        self.assertIn('not on this cluster', res.out)
+        res = self.spark('queue', 'nodes', '2')
+        self.assertEqual(res.rc, 1, res)
+        # a queue settings change leaves runs with their own nodes alone
+        self.spark('queue', 'nodes', '3', '--nodes', '9,10')
+        self.spark('queue', 'settings', '--nodes', '7,8')
+        q = self.queue()
+        self.assertEqual(q['entries'][2]['nodes'], [9, 10])
+        self.assertEqual(qstate.entry_nodes(q, q['entries'][1]), [7, 8])
+
+    def test_unreachable_node_fails_only_its_runs(self):
+        flag = os.path.join(self.tmp, 'node-down')
+        helpers.write(flag, '')
+        self.start(SPARK_STUB_DOWN='n007', SPARK_STUB_DOWN_WHILE=flag, **LONG)
+        self.wait_job_running(self.dirs[0])
+        res = self.spark('queue', 'nodes', '2', '--nodes', '7,8')
+        self.assertEqual(res.rc, 0, res)
+        q = self.wait_entry(2, lambda e: e['status'] == 'failed')
+        self.assertEqual(q['entries'][1]['failure'], 'nodes')
+        self.assertIn('n007 unreachable', q['entries'][1]['detail'])
+        # the queue and the run on n005 n006 go on
+        self.assertEqual(q['status'], 'running')
+        self.assertEqual(q['entries'][2]['status'], 'pending')
+        self.assertEqual(jobstate.read_state(self.dirs[0])['status'], 'running')
+        self.assertIn('n007 unreachable', self.spark('queue', 'status').out)
+        # node back: retry puts it back in the queue while case01 runs
+        os.remove(flag)
+        res = self.spark('queue', 'retry')
+        self.assertEqual(res.rc, 0, res)
+        self.assertIn('1 run back in the queue', res.out)
+        self.wait_job_running(self.dirs[1])
+        self.assertIsNone(self.queue()['node_failure'])
+        self.spark('stop', '-y', cwd=self.dirs[0])
+        self.spark('stop', '-y', cwd=self.dirs[1])
+        q = self.wait_ended()
+        self.assertEqual(q['status'], 'finished', q)
+        self.assertEqual(sorted(self.statuses(q)), [('done', 'normal'), ('done', 'stopped'),
+                                                    ('done', 'stopped')])
+
+    def test_queue_node_down_others_finish_then_failed(self):
+        # n006 dies: the runs on the queue's nodes are skipped, the run on
+        # its own nodes finishes, then the queue ends as failed
+        flag = os.path.join(self.tmp, 'node-down')
+        extra = os.path.join(self.jobs, 'extra')
+        os.mkdir(extra)
+        helpers.write(os.path.join(extra, 'dyn.k'), '')
+        self.start(SPARK_STUB_DOWN='n006', SPARK_STUB_DOWN_WHILE=flag, **LONG)
+        self.wait_job_running(self.dirs[0])
+        self.spark('queue', 'add', 'extra')
+        self.spark('queue', 'nodes', 'extra', '--nodes', '9')
+        self.wait_job_running(extra)
+        helpers.write(flag, '')
+        self.spark('stop', '-y', cwd=self.dirs[0])
+        q = self.wait_entry(4, lambda e: e['status'] == 'skipped')
+        self.assertEqual(q['status'], 'running')
+        self.assertEqual(self.names(q), ['case01', 'extra', 'case02', 'case03'])
+        self.assertEqual(self.statuses(q)[2:], [('failed', None), ('skipped', None)])
+        self.spark('stop', '-y', cwd=extra)
+        q = self.wait_ended()
+        self.assertEqual(q['status'], 'failed')
+        self.assertIn('n006 unreachable', q['reason'])
+        os.remove(flag)
+        res = self.spark('rl', '-y', '-d', '--resume', 'runlist.dat')
+        self.assertEqual(res.rc, 0, res)
+        q = self.wait_ended()
+        self.assertEqual(q['status'], 'finished', q)
+        self.assertEqual(self.statuses(q)[2:], [('done', 'normal')] * 2)
+
+    def test_lost_runner_resume_adopts_every_running_job(self):
+        self.start(**LONG)
+        self.wait_job_running(self.dirs[0])
+        self.spark('queue', 'nodes', '3', '--nodes', '7,8')
+        self.wait_job_running(self.dirs[2])
+        self.wait_queue(lambda q: len(q['running']) == 2)
+        os.kill(self.queue()['runner_pid'], signal.SIGKILL)
+        self.assertTrue(helpers.wait_for(lambda: 'runner lost' in self.spark('queue').out))
+        res = self.spark('rl', '-y', '-d', '--resume', 'runlist.dat')
+        self.assertEqual(res.rc, 0, res)
+        self.assertEqual(sorted(self.queue()['running']), [1, 3])
+        self.spark('stop', '-y', cwd=self.dirs[2])
+        q = self.wait_entry(2, lambda e: e['status'] == 'done')
+        self.assertEqual(q['entries'][1]['outcome'], 'stopped')
+        self.assertEqual(jobstate.read_state(self.dirs[0])['status'], 'running')
+        self.assertIsNone(jobstate.read_state(self.dirs[1]))
+
+    def test_resume_reads_an_older_queue_json(self):
+        # a queue started before parallel runs: `current`, no `running`
+        self.start(**LONG)
+        self.wait_job_running(self.dirs[0])
+        self.wait_queue(lambda q: q['running'] == [1])
+        os.kill(self.queue()['runner_pid'], signal.SIGKILL)
+        q = self.queue()
+        q['current'] = q.pop('running')[0]
+        q.pop('node_failure', None)
+        qstate.write_queue(self.qdir, q)
+        self.assertIn('running', self.spark('queue', 'status').out)
+        self.assertTrue(helpers.wait_for(lambda: 'runner lost' in self.spark('queue').out))
+        res = self.spark('rl', '-y', '-d', '--resume', 'runlist.dat')
+        self.assertEqual(res.rc, 0, res)
+        q = self.queue()
+        self.assertEqual(q['running'], [1])
+        self.assertNotIn('current', q)
+        self.spark('stop', '-y', cwd=self.dirs[0])
         self.wait_job_running(self.dirs[1])
 
 

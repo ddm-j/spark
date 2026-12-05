@@ -5,7 +5,8 @@ one after another on one set of nodes, as the in-house `rl` ("runlist")
 tool does today. It extends [KICKOFF.md](KICKOFF.md); everything there
 (constraints, conventions, coexistence with `rj`) still applies.
 
-**Status: done: Q1 (queue engine and CLI), Q2 (queue view), Q3 (queue form).**
+**Status: done: Q1 (queue engine and CLI), Q2 (queue view), Q3 (queue form),
+Q4 (runs on nodes of their own, §7.1).**
 
 ---
 
@@ -48,12 +49,14 @@ be kept in sync by hand.
    and halt the queue** in one step.
 7. **Several queues at once** (rare, but it happens), e.g. one per node set,
    from different directories.
+8. **Use nodes that free up mid-queue** (Q4): give runs that have not
+   started nodes of their own, and they run alongside the others without
+   restarting anything (§7.1).
 
 **Non-goals:**
-- Running entries of one queue in parallel.
 - Writing back to `runlist.dat`. spark never modifies it.
-- Per-entry memory, nodes or version. One value for the whole queue is
-  enough for now.
+- Per-entry memory or version. One value for the whole queue is enough for
+  now. Nodes are the one exception (§7.1).
 - An `rl`-style mode that runs each folder's own `runjob.cfg` unchanged.
   Anyone who wants that keeps using `rl`. Per-run configuration stays
   limited to the restart and infmak flags, which can be set per entry
@@ -101,8 +104,8 @@ Key rules:
   send it requests through `.spark/queues/<name>/requests/`, as jobs already
   do, so control works from any host that sees the directory. No sockets,
   no new daemons beyond the runner.
-- **If the queue runner dies,** the current job keeps running under its own
-  supervisor. The queue just stops advancing, and `spark ls` and the queue
+- **If the queue runner dies,** the running jobs keep running under their own
+  supervisors. The queue just stops advancing, and `spark ls` and the queue
   view show it as `runner lost`, using the same heartbeat and liveness rules
   as jobs. `spark rl --resume runlist.dat` picks it up again (§7).
 
@@ -141,8 +144,11 @@ Per user, `~/.spark/queues/<queue id>.json` points at it, for `spark ls`.
 - the queue id, the runlist path, host, runner pid and heartbeat;
 - state (`running`, `paused`, `halting`, `finished`, `failed`), and for
   `failed` the reason;
+- `running`: the ids of the entries going now (queues from before Q4 have
+  `current`, a single id, instead; spark reads both), and `node_failure`:
+  why runs failed or were skipped on a node, while the queue goes on;
 - the entries in queue order, each with:
-  - path, restart and infmak flags;
+  - path, restart and infmak flags, and its own `nodes` (null: the queue's);
   - status: `pending`, `running`, `done`, `failed`, `skipped` (not run
     because the queue failed) or `removed`;
   - the job id, the outcome (the job's own: `normal`, `stopped`, `error`,
@@ -261,21 +267,27 @@ queue. **A refused entry is marked `failed` with the reason, and the queue
 moves on**, as `rl` would. This covers a missing `dyn.k`, an entry added
 later whose folder has since gone, and so on.
 
-**Nodes at entry start:**
+**Nodes at entry start** (the entry's own nodes, §7.1, else the queue's):
 - **Busy:** wait, exactly as a single job does.
-- **Unreachable: the whole queue fails.** An unreachable node means a
-  facilities problem or a resource conflict, not a problem with one entry,
-  and moving on would fail every remaining entry within seconds anyway.
-  The queue runner:
+- **Unreachable: every run on that node fails, the others go on.** An
+  unreachable node means a facilities problem or a resource conflict, not a
+  problem with one entry, and starting the next run there would fail within
+  seconds anyway. Runs on other nodes are not affected, and stopping them
+  would throw away their work. The queue runner:
   - marks the entry `failed` ("n007 unreachable"), with nothing deleted or
     launched in its folder;
-  - marks every remaining pending entry `skipped`;
-  - ends the queue as `failed`, with the reason, which the queue view,
-    `spark queue status` and `spark ls` show.
+  - marks every pending entry that needs that node `skipped`;
+  - goes on with the other runs, showing "running; n007 unreachable" in the
+    queue view, `spark queue status` and `spark ls`;
+  - once nothing is left, ends the queue as `failed`, with the reason.
 
-  Once the problem is fixed, `spark rl --resume runlist.dat` runs the
-  failed and skipped entries (§7), after the settings form if the nodes
-  need changing.
+  The same happens when a job's supervisor finds a node dead while the job
+  waits for busy nodes (it records which nodes in `dead_nodes`).
+
+  Once the problem is fixed, `spark queue retry` puts the failed and
+  skipped entries back while the queue still runs, and `spark rl --resume
+  runlist.dat` does after it ended (§7), after the settings form if the
+  nodes need changing.
 
 A job that ends badly *after* it started (a node drops out mid-run, mpirun
 errors) is an ordinary `error` outcome: that entry is `done` with outcome
@@ -289,25 +301,29 @@ errors) is an ordinary `error` outcome: that entry is `done` with outcome
 |---|---|---|
 | Job ends: normal, error, killed, ... | record the outcome | **goes on** |
 | Entry refused at start (no `dyn.k`, ...) | entry `failed`, with the reason | **goes on** |
-| Node unreachable at entry start | entry `failed`, the rest `skipped` | **fails** (§6.2) |
-| **Stop job** (`s` / `spark stop DIR`) | `sw1.` to the current job only | **goes on** |
-| **Kill job** (`K` / `spark kill DIR`) | force kill the current job only | **goes on** |
-| **Pause** (`p` / `spark queue pause`) | nothing happens to the current job | waits once the current job ends; `p` / `resume` continues |
-| **Halt** (`H` / `spark queue halt`) | `sw1.` to the current job, after a confirmation | paused once the current job ends |
-| **End queue** (`spark queue end`) | only allowed while paused or between jobs | finished; the remaining entries stay `pending` in `queue.json` |
+| Node unreachable at entry start | entry `failed`, the pending entries on that node `skipped` | **goes on** on the other nodes, then **fails** (§6.2) |
+| **Stop job** (`s` / `spark stop DIR`) | `sw1.` to that job only | **goes on** |
+| **Kill job** (`K` / `spark kill DIR`) | force kill that job only | **goes on** |
+| **Pause** (`p` / `spark queue pause`) | nothing happens to the running jobs | starts nothing more; `p` / `resume` continues |
+| **Halt** (`H` / `spark queue halt`) | `sw1.` to every running job, after a confirmation | paused once they end |
+| **End queue** (`spark queue end`) | only allowed while no job is going | finished; the remaining entries stay `pending` in `queue.json` |
 
 - **Stop and kill keep their single-job meaning** (§1). Halt is the one
   action that also stops the queue, so it has its own key and confirmation.
-- **Pause while the current job is still waiting for nodes** cancels nothing
+- **Pause while a job is still waiting for nodes** cancels nothing
   and still takes effect when that job ends. To get the nodes back now, stop
   the job (which cancels it while it is waiting) and pause.
 - **Resume after a lost runner or an ended queue:** `spark rl --resume
   runlist.dat` runs the entries that are still `pending`, and after a failed
-  queue also the `skipped` entries and the entry that failed on the node,
+  queue also the `skipped` entries and the entries that failed on a node,
   in the queue's order, with the queue's settings (validated again as in
-  §6.1, including the live node check). An entry that was `running` when
-  the runner was lost, and has since finished, is recorded with its outcome
-  first.
+  §6.1, including the live node check). It takes over every job that was
+  `running` when the runner went (it keeps going meanwhile); one that has
+  since finished is recorded with its outcome first.
+- **Upgrading spark under a live queue:** stop only the runner (`kill`
+  its pid, from `spark queue status`; SIGTERM ends it cleanly), update the
+  checkout, and `spark rl --resume runlist.dat`. The running jobs are never
+  touched.
 
 **Editing entries that have not started** (from the queue view or the CLI):
 
@@ -316,9 +332,41 @@ errors) is an ordinary `error` outcome: that entry is `done` with outcome
 - `rm N|DIR`: marks the entry `removed`.
 - `mv N|DIR --to M`, or `u`/`d` in the queue view: reorder.
 - `flags N|DIR --restart/--no-restart --infmak/--no-infmak`.
-- `settings`: opens the settings form (§8.2).
+- `nodes N|DIR --nodes LIST`, or `--default`: the entry's own nodes (§7.1).
+- `settings`: opens the settings form (§8.2). Entries with nodes of their
+  own keep them when the queue's nodes change.
+- `retry`: the entries failed or skipped on a node go back to `pending`
+  (§6.2).
 
-The running entry and finished entries cannot be moved or removed.
+Running and finished entries cannot be moved or removed. When an entry
+starts, fails or is skipped, it moves up to just after the other entries
+that are not pending, so the pending entries always stay together at the
+bottom, in their order.
+
+### 7.1 Runs on nodes of their own (Q4)
+
+Typical case: a queue of 8 runs on n005 n006 is a quarter done when n009
+and n010 free up. Give some runs that have not started those nodes (`n` in
+the queue view, or `spark queue nodes 6 --nodes 9,10`), and they run there
+alongside the queue's runs. Nothing is restarted or re-queued.
+
+- **Scheduling.** Every tick, the runner goes through the pending entries in
+  queue order and starts each one whose nodes no running entry of this queue
+  is on. **An entry that has to wait reserves its nodes:** no later entry may
+  start on any of them. So entries on the same nodes go one at a time, in
+  order, as before; an entry on separate nodes goes at once; and an entry on
+  nodes that overlap two groups (say n006 n009) cannot be kept waiting for
+  ever by later runs on either side. Without any own nodes, the queue runs
+  exactly as before Q4.
+- **Validation.** The entry is checked with the queue settings and its own
+  nodes (§6.1) when the nodes are set and again when it starts. The node
+  picker checks the nodes live and shows which of them this queue's runs
+  are on now. Nodes that other users or queues are on are handled by the
+  busy-node wait, as always.
+- **Each entry's `runjob.cfg`** gets its own nodes when it starts (§5.3).
+- **Controls** with several jobs going: `s` and `K` act on the selected
+  running entry (or the only one), `H` and `spark queue halt` stop all of
+  them, and pause starts nothing more until resumed.
 
 ---
 
@@ -341,11 +389,13 @@ bin/spark rl --resume runlist.dat     # continue an ended, failed or lost queue
 bin/spark queue                       # the queue view (plain status without a terminal, or with --plain)
 bin/spark queue status                # plain-text status, for scripts
 bin/spark queue pause|resume|end
-bin/spark queue halt [-y]             # stop the current job (sw1.) and pause
+bin/spark queue halt [-y] [--kill]    # stop the running jobs (sw1.) and pause
 bin/spark queue add DIR [--at N] [--restart] [--infmak]
 bin/spark queue rm N|DIR
 bin/spark queue mv N|DIR --to M
 bin/spark queue flags N|DIR [--restart|--no-restart] [--infmak|--no-infmak]
+bin/spark queue nodes N|DIR --nodes 9,10    # (or --default) run it on nodes of its own
+bin/spark queue retry                 # runs failed or skipped on a dead node: pending again
 bin/spark queue settings [--nodes 5,6] [--version KEY] [--memory N] [--clean|--no-clean] [--cfg FILE]
 bin/spark queue export [FILE]
 bin/spark ls                          # jobs, plus a line per queue
@@ -429,15 +479,21 @@ written or started (`-y` skips it). It is built from the single-run form:
 | Up, Down, PgUp, PgDn, Home, End | Select an entry. The selection follows the current run until you move it. |
 | Enter | Open the job view of the selected (or current) entry. `q` there comes back here. |
 | `p` | Pause / resume |
-| `s` | Stop the current job (`sw1.`), after a confirmation. The queue goes on. |
-| `K` | Force kill the current job, after a confirmation. The queue goes on. |
-| `H` | Halt: stop the current job and pause the queue. The confirmation offers `y` (stop gracefully, sw1.) or `K` (kill now, no restart dump); `spark queue halt --kill` is the same as `K`. |
+| `s` | Stop the selected running job (or the only one) (`sw1.`), after a confirmation. The queue goes on. |
+| `K` | Force kill the selected running job (or the only one), after a confirmation. The queue goes on. |
+| `H` | Halt: stop every running job and pause the queue. The confirmation offers `y` (stop gracefully, sw1.) or `K` (kill now, no restart dump); `spark queue halt --kill` is the same as `K`. |
 | `E` | End the queue, after a confirmation, when no job is going (after `H`, or while paused between runs). Pending runs stay for `spark rl --resume`; `spark rl` can start a new queue. |
 | `u` / `d` | Move the selected pending entry up / down |
 | `a` | Add a directory after the selected entry: a path prompt (relative to the runlist's folder, Tab completes, Esc cancels) |
 | `x` | Remove the selected pending entry, after a confirmation |
 | `r` / `i` | Toggle restart / infmak on the selected pending entry |
+| `n` | The nodes of the selected pending entry (§7.1): the nodes, checked live, with the ones this queue is on now; Space ticks, `D` goes back to the queue's nodes, Enter saves. |
 | `c` | The queue form (§8.2) for the runs not started yet |
+
+With one run going, the view shows it as **Current** with its progress, as
+above. With several, a **Running** block shows one line per run (number,
+path, progress, ETA), and runs with their own nodes show them in the Result
+column ("on n009 n010").
 
 **Succeeded and failed runs are told apart at a glance.** The status column
 reads `ok` for outcome `normal` (and `stopped`, which the user asked for),
@@ -470,10 +526,16 @@ the ETA assumes they all take about as long:
 queue ETA = current run remaining + (pending entries) x typical run time
 ```
 
+With runs on nodes of their own (§7.1), the running and pending entries are
+grouped by node set (entries whose nodes overlap, directly or through
+others, are one group, since they go one at a time). The formula applies to
+each group, and the queue ETA is the largest. The view then says "on N node
+sets".
+
 **Typical run time:**
 1. the median wall time of the entries in this queue that ended `normal`
    (restart entries are left out);
-2. before any has finished: the projected total of the current run (elapsed
+2. before any has finished: the projected total of a running run (elapsed
    plus measured remaining), once it has a measured ETA;
 3. before that: unknown, and the view says so.
 
@@ -514,6 +576,10 @@ from earlier queues.
 3. **Q3: queue form.** The settings form of §8.2 with the run list, the
    per-entry flags, the "runs differ" summary, the existing-results
    confirmation, and `c` from the queue view.
+4. **Q4: runs on nodes of their own** (§7.1). Per-entry nodes, the
+   scheduler with reserved nodes, per-node failures (§6.2), `spark queue
+   nodes` / `retry`, the node picker (`n`), the view and ETA with several
+   runs going, and resume taking over every running job.
 
 Each phase ends with a `TESTING.md` checklist for the cluster.
 
@@ -521,6 +587,12 @@ Each phase ends with a `TESTING.md` checklist for the cluster.
 
 ## 11. Decisions
 
-1. **Unreachable node at entry start:** the whole queue fails (§6.2).
+1. **Unreachable node at entry start:** the runs on that node fail or are
+   skipped; runs on other nodes go on, and the queue then ends as failed
+   (§6.2). (Before Q4 the whole queue failed at once; with runs going on
+   other nodes, that would have meant abandoning or killing them.)
 2. **No `rl`-style per-folder-cfg mode;** `rl` stays available for that.
 3. **Results for the extra confirmation:** `d3plot` files (§6.1).
+4. **Runs of one queue in parallel** (Q4, §7.1): only through nodes set per
+   run, never by splitting the queue's own nodes. A run that waits for its
+   nodes reserves them, so later runs cannot overtake it for ever.

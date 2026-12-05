@@ -277,14 +277,17 @@ def flag_marks(restart, infmak):
     return '%s %s' % ('R' if restart else '.', 'I' if infmak else '.')
 
 
-def report(out, entries, checks):
-    """entries: [(path, restart, infmak)]."""
+def report(out, entries, checks, own_nodes=None):
+    """entries: [(path, restart, infmak)]; own_nodes: per entry, its own
+    nodes or None."""
+    own_nodes = own_nodes or [None] * len(entries)
     _say(out, '   #  R I  Path')
-    for i, ((p, restart, infmak), chk) in enumerate(zip(entries, checks), 1):
+    for i, ((p, restart, infmak), chk, nodes) in enumerate(zip(entries, checks, own_nodes), 1):
         _say(out, '%4d  %s  %s' % (i, flag_marks(restart, infmak), p))
         for problem in chk.problems:
             _say(out, '            ! %s' % problem)
-        notes = [chk.cfg_note]
+        notes = ['on its own nodes: %s' % ' '.join(sitecfg.hostname(n) for n in nodes)
+                 if nodes else '', chk.cfg_note]
         if restart:
             notes.append('restart: no cleanup')
         elif chk.clean:
@@ -363,63 +366,74 @@ def resume(runlist, assume_yes=False, dry_run=False, detach=False, cfg_path=None
                          hint='Start one with "spark rl %s".' % runlist)
     if qstate.is_live(queue):
         raise SparkError('the queue from %s is still %s' % (runlist, qstate.describe(queue)))
+    qstate.normalize(queue)
     reg = registry.load()
     settings = queue['settings']
     if cfg_path:
         settings = settings_from_cfg(os.path.abspath(cfg_path), reg)
     check_settings(settings, reg)
-    entries = []
     for e in queue['entries']:
-        if e['status'] == qstate.PENDING and queue.get('current') is None:
+        if e['status'] == qstate.PENDING:
             # the runner may have died between starting this entry's job and
             # recording it: the job's own record says it belongs here
             job = jobstate.read_job(e['path']) or {}
             mine = job.get('queue') or {}
-            if mine.get('queue_id') == queue['queue_id'] and mine.get('entry') == e['id']:
+            if mine.get('queue_id') == queue['queue_id'] and mine.get('entry') == e['id'] \
+                    and job.get('job_id') != e.get('stale_job'):
                 e.update(status=qstate.E_RUNNING, job_id=job['job_id'],
-                         started_at=job.get('created_at'))
-                queue['current'] = e['id']
+                         started_at=job.get('created_at'),
+                         ran_on=(job.get('config') or {}).get('nodes'))
+                queue['running'].append(e['id'])
                 _say(out, 'spark: #%d %s: job %s belongs to this queue; the runner takes '
                           'it over' % (queue['entries'].index(e) + 1, e['path'],
                                        job['job_id']))
                 continue
         if e['status'] == qstate.SKIPPED or (e['status'] == qstate.E_FAILED and
                                              e.get('failure') == qstate.NODES):
-            for key in ('job_id', 'outcome', 'detail', 'failure', 'started_at',
-                        'finished_at'):
-                e.pop(key, None)
-            e['status'] = qstate.PENDING
-        if e['status'] == qstate.PENDING:
-            entries.append((e['path'], e.get('restart', False), e.get('infmak', False)))
-    if not entries and not queue.get('current'):
+            qstate.reset_entry(e)
+    # runs that went (or go) first, then those not started, each in order
+    queue['entries'] = [e for e in queue['entries'] if e['status'] != qstate.PENDING] + \
+        [e for e in queue['entries'] if e['status'] == qstate.PENDING]
+    pending = [e for e in queue['entries'] if e['status'] == qstate.PENDING]
+    entries = [(e['path'], e.get('restart', False), e.get('infmak', False)) for e in pending]
+    if not entries and not queue['running']:
         raise SparkError('nothing left to run in the queue from %s (%s)'
                          % (runlist, qstate.summary(queue)))
     _say(out, 'spark: resuming the queue from %s (%s)' % (runlist, qstate.summary(queue)))
     _say(out, 'spark: queue settings: %s' % describe_settings(settings))
     queue['settings'] = settings
+    queue['node_failure'] = None
     return _validate_and_go(runlist, qdir, reg, settings, entries, existing=queue,
                             assume_yes=assume_yes, dry_run=dry_run, detach=detach,
-                            paused=False, delete_results=delete_results, out=out, view=view)
+                            paused=False, delete_results=delete_results, out=out, view=view,
+                            own_nodes=[e.get('nodes') for e in pending])
 
 
 def _validate_and_go(runlist, qdir, reg, settings, entries, existing, assume_yes, dry_run,
                      detach, paused, delete_results, out, archive=None, view=None,
-                     quiet=False):
+                     quiet=False, own_nodes=None):
+    """own_nodes: per entry, its own nodes or None (the queue's)."""
     template = template_path(reg)
-    checks = [check_entry(p, settings, reg, r, i, template, qdir) for p, r, i in entries]
+    own_nodes = own_nodes or [None] * len(entries)
+    checks = [check_entry(p, qstate.entry_settings(settings, {'nodes': nodes}), reg, r, i,
+                          template, qdir)
+              for (p, r, i), nodes in zip(entries, own_nodes)]
     bad = [c for c in checks if not c.ok]
     if entries and (bad or not quiet):
         _say(out, '')
-        report(out, entries, checks)
+        report(out, entries, checks, own_nodes)
         _say(out, '')
 
-    statuses = cluster.query_nodes(settings['nodes'])
+    all_nodes = set(settings['nodes'])
+    for nodes in own_nodes:
+        all_nodes.update(nodes or [])
+    statuses = cluster.query_nodes(sorted(all_nodes))
     dead = [s for s in statuses if s.state == cluster.UNREACHABLE]
     busy = [s for s in statuses if s.state == cluster.BUSY]
     for s in statuses:
         if s.state != cluster.FREE:
             _say(out, 'spark: %s' % s.describe())
-    _overlap_note(qdir, settings, out)
+    _overlap_note(qdir, settings, out, own_nodes)
     for w in preflight.binary_warnings(reg.get(settings['version'])):
         _say(out, 'spark: note: ' + w)
 
@@ -496,7 +510,8 @@ def _new_queue(runlist, settings, entries):
     now = time.time()
     return {
         'queue_id': qstate.new_queue_id(), 'runlist': runlist, 'created_at': now,
-        'settings': settings, 'current': None, 'requests': [], 'removed': [],
+        'settings': settings, 'running': [], 'node_failure': None, 'requests': [],
+        'removed': [],
         'next_id': len(entries) + 1,
         'entries': [{'id': i, 'path': p, 'restart': r, 'infmak': f,
                      'status': qstate.PENDING}
@@ -510,12 +525,14 @@ def _archive(qdir, old):
     jobstate.write_json(os.path.join(hdir, '%s.json' % old.get('queue_id', 'unknown')), old)
 
 
-def _overlap_note(qdir, settings, out):
+def _overlap_note(qdir, settings, out, own_nodes=None):
     mine = set(settings['nodes'])
+    for nodes in own_nodes or []:
+        mine.update(nodes or [])
     for other_dir, other in qstate.active_queues():
         if os.path.realpath(other_dir) == os.path.realpath(qdir):
             continue
-        shared = mine & set((other.get('settings') or {}).get('nodes') or [])
+        shared = mine & set(qstate.queue_nodes(other))
         if shared:
             _say(out, 'spark: note: the active runlist %s also uses %s; its runs and these '
                       'will wait for each other' % (other.get('runlist'), ' '.join(
